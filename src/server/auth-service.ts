@@ -25,6 +25,7 @@ import {
   type MemberDevicesProof,
   type MemberDevicesProofData,
 } from "../proof.js";
+import type { ShareLinkRecord } from "../share.js";
 
 export type UserRecord = {
   userId: string;
@@ -51,6 +52,12 @@ export type LoginAttempt = {
   expiresAt: number;
 };
 
+export type ShareLinkEntry = ShareLinkRecord & {
+  workspaceId: string;
+  /** Snapshot key boxes minted for this link, by snapshot id. */
+  snapshotKeyBoxes: Map<string, { ciphertext: string; nonce: string }>;
+};
+
 export class InMemoryControlPlane {
   readonly serverSetup: string;
   readonly users = new Map<string, UserRecord>();
@@ -58,6 +65,9 @@ export class InMemoryControlPlane {
   readonly sessions = new Map<string, SessionRecord>();
   readonly workspaces = new Map<string, { events: unknown[] }>();
   readonly proofs = new Map<string, { data: MemberDevicesProofData; proof: MemberDevicesProof }[]>();
+  /** Capability links by token, and by their server-side session credential. */
+  readonly shareLinks = new Map<string, ShareLinkEntry>();
+  readonly shareSessions = new Map<string, ShareLinkEntry>();
 
   constructor(params: { serverSetup: string }) {
     this.serverSetup = params.serverSetup;
@@ -289,6 +299,47 @@ export class InMemoryControlPlane {
   ): { data: MemberDevicesProofData; proof: MemberDevicesProof } | undefined {
     const list = this.proofs.get(workspaceId) ?? [];
     return list[list.length - 1];
+  }
+
+  // -- capability links ---------------------------------------------------
+
+  addShareLink(entry: Omit<ShareLinkEntry, "snapshotKeyBoxes">): ShareLinkEntry {
+    const record: ShareLinkEntry = { ...entry, snapshotKeyBoxes: new Map() };
+    this.shareLinks.set(record.token, record);
+    this.shareSessions.set(record.websocketSessionKey, record);
+    return record;
+  }
+
+  shareLink(token: string): ShareLinkEntry | undefined {
+    return this.shareLinks.get(token);
+  }
+
+  shareLinksForDocument(documentId: string): ShareLinkEntry[] {
+    return [...this.shareLinks.values()].filter((entry) => entry.documentId === documentId);
+  }
+
+  /** Revocation: forget the link. The caller must also rotate the snapshot key. */
+  revokeShareLink(token: string): ShareLinkEntry | undefined {
+    const record = this.shareLinks.get(token);
+    if (!record) return undefined;
+    this.shareLinks.delete(token);
+    this.shareSessions.delete(record.websocketSessionKey);
+    return record;
+  }
+
+  /**
+   * A capability link authenticates with its own server-side session, not with a
+   * user session. Read is always allowed; writes follow the link's role.
+   */
+  authorizeShareSession(params: {
+    authorization: string;
+    documentId: string;
+    action: "read" | "write-snapshot" | "write-update" | "send-ephemeral-message";
+  }): boolean {
+    const record = this.shareSessions.get(params.authorization);
+    if (!record || record.documentId !== params.documentId) return false;
+    if (params.action === "read" || params.action === "send-ephemeral-message") return true;
+    return record.role === "EDITOR";
   }
 
   // -- relay authorization ------------------------------------------------

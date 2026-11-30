@@ -5,4 +5,5 @@
  * makes it obvious that nothing reaches into server storage.
  */
 export * from "../src/index.js";
+export * from "../src/ws.js";
 export * from "./helpers.js";

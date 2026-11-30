@@ -12,7 +12,8 @@
  */
 
 import canonicalize from "canonicalize";
-import { createHash, hkdfSync } from "node:crypto";
+import { hkdf } from "@noble/hashes/hkdf";
+import { sha256 } from "@noble/hashes/sha256";
 import sodium from "libsodium-wrappers-sumo";
 
 import { fail } from "./errors.js";
@@ -274,10 +275,17 @@ export function kdf(
 ): { key: string; subkeyId: string } {
   const ikm = typeof key === "string" ? fromB64(key) : key;
   const salt = fromB64(subkeyId);
-  const derived = new Uint8Array(
-    hkdfSync("sha256", ikm, salt, sodium.from_string(context), 32),
-  );
+  const derived = hkdfSha256(ikm, salt, sodium.from_string(context), 32);
   return { key: toB64(derived), subkeyId };
+}
+
+export function hkdfSha256(
+  ikm: Uint8Array,
+  salt: Uint8Array,
+  info: Uint8Array,
+  length: number,
+): Uint8Array {
+  return new Uint8Array(hkdf(sha256, ikm, salt, info, length));
 }
 
 /** Fresh Ed25519 seed (32 bytes), for capability keys. */
@@ -304,7 +312,7 @@ export function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
 /** SHA-256, for deterministic non-secret derivations (subkey ids, fingerprints). */
 export function sha256Bytes(input: string | Uint8Array): Uint8Array {
   const bytes = typeof input === "string" ? sodium.from_string(input) : input;
-  return new Uint8Array(createHash("sha256").update(bytes).digest());
+  return new Uint8Array(sodium.crypto_hash_sha256(bytes));
 }
 
 /** Concatenate byte arrays; the byte-layout code in `keyring.ts` is built on this. */

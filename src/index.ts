@@ -1,5 +1,5 @@
 /**
- * @acrylmicrovm/e2ee — public surface.
+ * @acrylmicrovmts/e2ee — public surface.
  *
  * Modules mirror `docs/architecture.md`:
  *
@@ -21,7 +21,10 @@ export * from "./chains/user.js";
 export * from "./chains/workspace.js";
 export * from "./chains/document.js";
 export * from "./proof.js";
+export * from "./share.js";
+export * from "./invitations.js";
 export * from "./relay/format.js";
+export * from "./relay/port.js";
 export * from "./relay/server.js";
 export * from "./relay/client.js";
 export * from "./server/auth-service.js";

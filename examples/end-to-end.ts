@@ -146,16 +146,6 @@ async function main() {
       snapshotKey,
       signer: session.account.signer,
       authorization: session.authorization,
-      authorize: (params) => {
-        const who = control.authenticate({ authorization: params.authorization ?? "" });
-        return who
-          ? control.authorizeDocumentAction({
-              workspaceId,
-              action: params.action,
-              username: who.username,
-            })
-          : false;
-      },
       onContent: (content) => received.push(content),
     });
 
