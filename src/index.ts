@@ -23,6 +23,7 @@ export * from "./chains/document.js";
 export * from "./proof.js";
 export * from "./share.js";
 export * from "./invitations.js";
+export * from "./broker/index.js";
 export * from "./relay/format.js";
 export * from "./relay/port.js";
 export * from "./relay/server.js";

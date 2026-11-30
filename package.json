@@ -16,9 +16,10 @@
     "demo": "tsx examples/end-to-end.ts",
     "demo:vault": "tsx examples/vault-byok.ts",
     "demo:microvm": "tsx examples/microvm-secrets.ts",
-    "check": "npm run typecheck && npm run test && npm run build",
+    "demo:broker": "tsx examples/agent-broker.ts",
     "demo:web": "npm run build && vite demo --port 4173 --strictPort",
-    "build:demo": "npm run build && vite build demo --outDir ../dist-demo --emptyOutDir"
+    "build:demo": "npm run build && vite build demo --outDir ../dist-demo --emptyOutDir",
+    "check": "npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
     "@noble/hashes": "^1.8.0",

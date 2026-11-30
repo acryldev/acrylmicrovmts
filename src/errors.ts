@@ -79,7 +79,14 @@ export type ErrorCode =
   | "E804" // snapshot misses updates
   | "E805" // invalid update clock
   | "E806" // bad request / shape
-  | "E807"; // document not found
+  | "E807" // document not found
+  // agent broker (9xx)
+  | "E901" // request denied by policy
+  | "E902" // host has no service rule
+  | "E903" // method or path not allowed for the service
+  | "E904" // agent token invalid, expired, or not scoped for the service
+  | "E905" // upstream request failed
+  | "E906"; // credential unavailable
 
 /**
  * A failure with a stable code.

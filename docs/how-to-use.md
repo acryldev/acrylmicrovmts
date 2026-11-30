@@ -312,6 +312,71 @@ verifyAuditLog({ events, allowedAuthors: [operator.signingPublicKey] });
 Put the current head hash somewhere the tenant trusts if you need "nothing was inserted before
 this point".
 
+## 8. Credentials an agent can use but not read
+
+The agent's environment gets a placeholder and a short-lived token; the broker does the rest.
+
+```ts
+import {
+  AgentBroker, VaultCredentialStore, mintAgentToken, encryptSecret, createVaultMasterKey,
+} from "@acrylmicrovmts/e2ee";
+
+// 1. the tenant stores the key (ciphertext, as always)
+const masterKey = createVaultMasterKey();
+const meta = { tenantId: "t1", scope: "provider/anthropic", contentType: "text/plain" };
+const sealed = encryptSecret({ plaintext: apiKey, masterKey, secretId: "anthropic", version: 1, meta });
+const store = new VaultCredentialStore({
+  masterKey,
+  records: [{ secretId: "anthropic", version: 1, meta, ciphertext: sealed.ciphertext, nonce: sealed.nonce }],
+});
+
+// 2. the orchestrator mints a token for one agent
+const { token } = mintAgentToken({
+  agentId: "box-8f2a/claude-code",
+  vaultId: "t1",
+  services: ["anthropic"],
+  signer: orchestratorSigner,
+  ttlMs: 5 * 60 * 1000,
+});
+
+// 3. the broker
+const broker = new AgentBroker({
+  tokenPublicKey: orchestratorPublicKey,
+  auditSigner,
+  store,
+  policy: {
+    services: [{
+      id: "anthropic",
+      label: "Anthropic messages",
+      hosts: ["api.anthropic.com"],
+      methods: ["POST"],
+      pathPrefixes: ["/v1/messages"],
+      secretId: "anthropic",
+      secretScope: "provider/anthropic",
+      injectHeader: "x-api-key",
+      placeholder: "__anthropic_api_key__",
+    }],
+  },
+  fetch: globalThis.fetch,
+});
+
+// 4. the agent's request
+const response = await broker.handle({
+  url: "https://api.anthropic.com/v1/messages",
+  method: "POST",
+  headers: { "x-api-key": "__anthropic_api_key__" },
+  body: JSON.stringify({ model, messages }),
+  agentToken: token,
+});
+```
+
+What the agent's box contains: `ANTHROPIC_API_KEY=__anthropic_api_key__` and the token. What it never
+contains: the key, in the environment, on disk, or in a snapshot.
+
+[agent-broker.md](agent-broker.md) covers the policy fields, the four grades of "cannot read", how to
+put this behind an existing MITM proxy, and the limits you must not paper over.
+
+
 ## Common tasks
 
 | You want to… | Use |
@@ -324,6 +389,7 @@ this point".
 | stop a visitor | `revokeShareLink` + `setShareDevices(…, [])` + rotation |
 | encrypt box snapshots | a trace step `{ context: "snapshot" }` per box, then AEAD with that key |
 | get a browser build | import `@acrylmicrovmts/e2ee` (no Node imports) |
+| let an agent use a key without holding it | `AgentBroker` + a service rule + a scoped token |
 
 ## Gotchas that will bite you
 

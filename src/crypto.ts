@@ -104,6 +104,7 @@ export const DOMAINS = [
   "doc/comment",
   "auth/session-token",
   "audit/event",
+  "broker/token",
 ] as const;
 
 export type DomainContext = (typeof DOMAINS)[number];

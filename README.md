@@ -9,7 +9,7 @@ an encrypted relay, capability links and a tamper-evident audit log — the cryp
 behind [ACRYL microVMs](https://acryl.dev/acrylmicrovm) and WebBoxes, as a library you can read
 in an afternoon.
 
-[![tests](https://img.shields.io/badge/tests-106%20passing-2ea043)](#build-and-test)
+[![tests](https://img.shields.io/badge/tests-121%20passing-2ea043)](#build-and-test)
 [![build](https://img.shields.io/badge/build-dist%20%2B%20d.ts-2ea043)](#build-and-test)
 [![licence](https://img.shields.io/badge/licence-MIT-2496ed)](LICENSE)
 [![status](https://img.shields.io/badge/status-prototype-f0b429)](#status)
@@ -40,9 +40,10 @@ Four primitives that compose. Each can say "no" on its own.
 | **Encrypted relay** | ciphertext, sizes, clocks | signatures, clock order, snapshot ancestry, key generation |
 | **Vault** | wrapped keys and ciphertexts | nothing about the plaintext |
 | **Capability links** | a virtual device and an encrypted bundle | role, revocation, per-snapshot access |
+| **Agent broker** | which endpoint an agent called | host, method, path, scope, signed audit |
 | **Audit log** | signed events | order and authorship, verifiable offline |
 
-It is small on purpose: about 5,600 lines of TypeScript, no framework, five dependencies
+It is small on purpose: about 6,200 lines of TypeScript, no framework, five dependencies
 (`libsodium-wrappers-sumo`, `@serenity-kit/opaque`, `@noble/hashes`, `canonicalize`, `zod`).
 
 ## Quick start
@@ -52,11 +53,12 @@ git clone https://github.com/acryldev/acrylmicrovmts
 cd acrylmicrovmts
 npm install
 
-npm test              # 106 tests, ~8 s
+npm test              # 121 tests, ~8 s
 npm run build         # dist + .d.ts, browser-safe core
 npm run demo          # two people, one document, a rotation, a tampering server
 npm run demo:vault    # a model key the operator cannot read
 npm run demo:microvm  # secrets in a box, snapshot lineage, audit log
+npm run demo:broker   # a key an agent can use but cannot read
 ```
 
 ```ts
@@ -98,11 +100,40 @@ relay: snapshot + clocked updates + proof chain + presence, all encrypted
 Those images are screenshots of the real demo (`npm run demo:web`), not mockups: the page runs the
 whole protocol in the browser, including the server.
 
+## Agent secrets broker
+
+An agent can **use** a credential without being able to **read** it.
+
+```ts
+const response = await broker.handle({
+  url: "https://api.anthropic.com/v1/messages",
+  method: "POST",
+  headers: { "x-api-key": "__anthropic_api_key__" },   // placeholder, not the key
+  body: JSON.stringify({ model, messages }),
+  agentToken,   // minted by the orchestrator: one agent, one service, five minutes
+});
+```
+
+The guest environment holds a placeholder and a short-lived token. The broker checks the token,
+resolves the host to a service rule, injects the real credential, forwards, redacts the response, and
+appends a signed audit record. The credential exists in the broker process for one request and
+nowhere else — not in the environment, not in a snapshot, not in the audit log.
+
+**Guaranteed:** no credential in the agent's view; host, method and path enforced before the vault is
+opened; every decision signed and verifiable offline; echoed credentials stripped from responses.
+**Not guaranteed:** that an allowed endpoint cannot be abused, or that the broker's operator cannot
+read the key at use time. See [docs/agent-broker.md](docs/agent-broker.md) for the four grades of
+"cannot read" and which one this is.
+
+`npm run demo:broker` shows the whole loop, including a hostile upstream that echoes the key back.
+
+
 ## Documentation
 
 | Document | Answers |
 |---|---|
 | [how-to-use.md](docs/how-to-use.md) | install, the API tour, recipes, and the gotchas that will bite you |
+| [agent-broker.md](docs/agent-broker.md) | credentials an agent may use but cannot read: policy, tokens, wiring, limits |
 | [architecture.md](docs/architecture.md) | module map, boundaries, request flows, what is deliberately absent |
 | [protocol.md](docs/protocol.md) | normative: byte layouts, AAD construction, signature domains, clocks, error registry |
 | [key-hierarchy.md](docs/key-hierarchy.md) | every key, who can derive it, how rotation works |
@@ -128,7 +159,7 @@ contrast checks.
 ## Build and test
 
 ```sh
-npm run check   # typecheck + 106 tests + build
+npm run check   # typecheck + 121 tests + build
 ```
 
 | Area | Tests | Highlights |
@@ -139,6 +170,7 @@ npm run check   # typecheck + 106 tests + build
 | `chain` + `proof` | 28 | reorder/tamper/downgrade, invitations, last-admin guard, proof monotonicity |
 | `relay` + `share` + `transport` + `ephemeral` | 21 | clock gates, rotation, viewer vs editor links, revocation, WS round-trip and reconnect, presence replay |
 | `audit` | 7 | hash chain, reorder, tampered payload, author allow-list |
+| `broker` | 15 | token signature/expiry/scope, injection, redaction, host/method/path denial, audit without secrets |
 
 The adversarial cases are the interesting ones: relay re-entrancy, aliased clock tables, clock
 accounting, swapped ciphertexts, cross-document replay. [docs/testing.md](docs/testing.md) explains
