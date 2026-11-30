@@ -5,7 +5,7 @@ must handle secrets it is not allowed to read: **password login that gives the s
 verifier**, **derived keys instead of distributed keys**, **signed logs instead of trusted rows**,
 and **an encrypted relay instead of a trusted store**.
 
-It is small on purpose. Roughly 2,500 lines of TypeScript, no framework, four dependencies
+It is small on purpose: about 4,500 lines of TypeScript (plus 1,900 of tests), no framework, four dependencies
 (`libsodium-wrappers-sumo`, `@serenity-kit/opaque`, `canonicalize`, `zod`).
 
 ```
