@@ -14,7 +14,7 @@ in an afternoon.
 [![licence](https://img.shields.io/badge/licence-MIT-2496ed)](LICENSE)
 [![status](https://img.shields.io/badge/status-prototype-f0b429)](#status)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Docs](#documentation) · [Explainer](#explainer)
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Docs](#documentation) · [Explainer](#explainer) · [Live page](https://acryl.dev/acrylmicrovmts)
 
 </div>
 
@@ -22,9 +22,9 @@ in an afternoon.
 
 <div align="center">
 
-<video src="https://raw.githubusercontent.com/acryldev/acrylmicrovmts/main/docs/assets/video/how-it-works.mp4" poster="docs/assets/video/how-it-works.jpg" controls muted loop playsinline width="820"></video>
+<a href="docs/assets/video/how-it-works.mp4"><img src="docs/assets/video/how-it-works.jpg" alt="The 36-second explainer: a password becomes a key the server never sees, one wrapped key is derived into every other key, the relay verifies what it cannot read, a link is a key in the fragment, zero plaintext bytes" width="820"></a>
 
-**[▶ Watch the 36-second explainer](docs/assets/video/how-it-works.mp4)** · silent, loops, rendered with HyperFrames
+**[▶ Watch the 36-second explainer](docs/assets/video/how-it-works.mp4)** · silent, loops · also live at **[acryl.dev/acrylmicrovmts](https://acryl.dev/acrylmicrovmts)**
 
 </div>
 

@@ -339,6 +339,15 @@ this point".
 - **`serverLoginState` is single-use and short-lived.** Ten seconds is not a suggestion.
 - **The session key is known to the server.** Encrypt it at rest and delete it on logout.
 
+## Where the demo lives
+
+`npm run demo:web` builds the library and starts the control room on
+<http://localhost:4173>. The page that ships on the site is a capture of the same page; the
+screenshots in the README come from it.
+
+Live: **<https://acryl.dev/acrylmicrovmts>** · Explainer:
+[`docs/assets/video/how-it-works.mp4`](assets/video/how-it-works.mp4).
+
 ## Next
 
 - [docs/architecture.md](architecture.md) — the module map and why the boundaries are there
