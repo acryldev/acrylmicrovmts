@@ -1,86 +1,160 @@
-# ACRYL microVMs — TypeScript end-to-end encryption core
+<div align="center">
 
-A working, readable implementation of the cryptography that a sandbox platform needs when it
-must handle secrets it is not allowed to read: **password login that gives the server no
-verifier**, **derived keys instead of distributed keys**, **signed logs instead of trusted rows**,
-and **an encrypted relay instead of a trusted store**.
+# ACRYL microVMs · e2ee core
 
-It is small on purpose: about 4,500 lines of TypeScript (plus 1,900 of tests), no framework, four dependencies
-(`libsodium-wrappers-sumo`, `@serenity-kit/opaque`, `canonicalize`, `zod`).
+**A server that stores your secrets and cannot read them.**
 
-```
-npm install
-npm test            # 91 tests, ~4 s
-npm run demo        # two users, one document, a rotation, a tampering server
-npm run demo:vault  # bring-your-own model key the operator cannot read
-npm run demo:microvm# secrets in a box, snapshot keys, agent audit log
-```
+TypeScript implementation of OPAQUE login, derivation-trace key management, signed logs,
+an encrypted relay, capability links and a tamper-evident audit log — the cryptography
+behind [ACRYL microVMs](https://acryl.dev/acrylmicrovm) and WebBoxes, as a library you can read
+in an afternoon.
 
-## What it gives you
+[![tests](https://img.shields.io/badge/tests-106%20passing-2ea043)](#build-and-test)
+[![build](https://img.shields.io/badge/build-dist%20%2B%20d.ts-2ea043)](#build-and-test)
+[![licence](https://img.shields.io/badge/licence-MIT-2496ed)](LICENSE)
+[![status](https://img.shields.io/badge/status-prototype-f0b429)](#status)
+
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Docs](#documentation) · [Explainer](#explainer)
+
+</div>
+
+![The protocol control room: OPAQUE login, signed logs, four clients and a server that holds only ciphertext](docs/assets/screens/01-hero.png)
+
+<div align="center">
+
+<video src="https://raw.githubusercontent.com/acryldev/acrylmicrovmts/main/docs/assets/video/how-it-works.mp4" poster="docs/assets/video/how-it-works.jpg" controls muted loop playsinline width="820"></video>
+
+**[▶ Watch the 36-second explainer](docs/assets/video/how-it-works.mp4)** · silent, loops, rendered with HyperFrames
+
+</div>
+
+## What it is
+
+Four primitives that compose. Each can say "no" on its own.
 
 | Primitive | What the server learns | What it can still enforce |
 |---|---|---|
-| **OPAQUE login** (RFC 9807) | nothing: no password, no hash, no verifier | rate limits, attempt TTLs, account existence is hidden |
-| **Key derivation trace** | entry ids and contexts, no keys | which key generation a write belongs to |
-| **Signed chains** (user / workspace / document) | membership, roles, invitations | every write is re-validated against the same reducer |
+| **OPAQUE login** (RFC 9807) | nothing: no password, no hash, no verifier | rate limits, attempt TTLs, hidden account existence |
+| **Derivation traces** | entry ids and contexts, never a key | which key generation a write belongs to |
+| **Signed chains** (user · workspace · document) | membership, roles, invitations | every write is re-checked by the same reducer |
 | **Encrypted relay** | ciphertext, sizes, clocks | signatures, clock order, snapshot ancestry, key generation |
-| **Vault** (master key + per-secret keys) | wrapped keys and ciphertexts | nothing about the plaintext, ever |
-| **Audit log** | signed events | order and authorship are verifiable offline |
+| **Vault** | wrapped keys and ciphertexts | nothing about the plaintext |
+| **Capability links** | a virtual device and an encrypted bundle | role, revocation, per-snapshot access |
+| **Audit log** | signed events | order and authorship, verifiable offline |
 
-The honest limit: this protects you against a stolen database and a curious operator. It does
-not protect against an operator that serves modified client code, and it does not protect
-secrets inside a running VM's memory. [docs/threat-model.md](docs/threat-model.md) spells out all
-four tiers and what each one costs.
+It is small on purpose: about 5,600 lines of TypeScript, no framework, five dependencies
+(`libsodium-wrappers-sumo`, `@serenity-kit/opaque`, `@noble/hashes`, `canonicalize`, `zod`).
 
-## The three ideas worth stealing
+## Quick start
 
-1. **Wrap one key per device, derive the rest.** A workspace key is `crypto_box`-wrapped to each
-   device. Folder, snapshot, title and comment keys are *derived* along a published trace
-   (`{entryId, subkeyId, parentId, context}`). New snapshot ⇒ new subkey id ⇒ new key, at zero
-   distribution cost, so per-snapshot forward secrecy is free.
-2. **Sign the position, hash the envelope.** A chain event signs `{prevEventHash, transaction}`
-   and is identified by the hash of the whole event. A valid signature cannot be replayed at
-   another index, and editing a signature breaks the next link.
-3. **Make the server verify what it cannot read.** The relay re-checks every signature, enforces
-   `clock = previous + 1` per writer, refuses a snapshot that does not account for the updates it
-   already holds, and refuses writes under a rotated key generation — all with ciphertext.
+```sh
+git clone https://github.com/acryldev/acrylmicrovmts
+cd acrylmicrovmts
+npm install
 
-## Layout
+npm test              # 106 tests, ~8 s
+npm run build         # dist + .d.ts, browser-safe core
+npm run demo          # two people, one document, a rotation, a tampering server
+npm run demo:vault    # a model key the operator cannot read
+npm run demo:microvm  # secrets in a box, snapshot lineage, audit log
+```
+
+```ts
+import { InMemoryControlPlane, createAccount, loginAccount, serverCreateSetup, serverGetPublicKey }
+  from "@acrylmicrovmts/e2ee";
+
+const serverSetup = await serverCreateSetup();                  // keep in a KMS
+const pinnedServerKey = await serverGetPublicKey(serverSetup);  // compile into the client
+const server = new InMemoryControlPlane({ serverSetup });
+
+const alice = await createAccount({
+  server, username: "alice@example.com",
+  password: "correct horse battery staple", pinnedServerKey,
+});
+// alice.exportKey never left this process.
+```
+
+The full tour, including documents, capability links and the vault, is in
+**[docs/how-to-use.md](docs/how-to-use.md)**.
+
+## How it works
 
 ```
-src/
-  crypto.ts        primitives, encoding, domain separation, canonicalization
-  opaque.ts        OPAQUE adapter + pinning, dummy records, session credentials
-  keyring.ts       devices, envelopes, key boxes, derivation trace, vault
-  chain.ts         generic signed log (create / apply / resolveState with statePerEvent)
-  chains/          user devices · workspace membership · document share devices
-  proof.ts         member-devices commitment joining the logs
-  relay/           wire format · server gates · sync client
-  audit.ts         tamper-evident log for agent and box events
-  client/account.ts register/login against any control plane
-  server/          in-memory control plane
-tests/             91 tests, including the adversarial ones
-examples/          three runnable walkthroughs
-docs/              architecture · protocol · keys · threat model · decisions · provenance
+password ──OPAQUE──► exportKey ──HKDF──► KEK ──► main device keys   (server: ciphertext)
+                                  └────► vault KEK ──► master key ──► per-secret keys
+workspace key ──wrapped per device──► folder__ ──► snapshot ──► doctitle
+                                                          └───► comment_
+relay: snapshot + clocked updates + proof chain + presence, all encrypted
 ```
+
+| Screenshot | What it shows |
+|---|---|
+| ![OPAQUE login](docs/assets/screens/02-opaque-login.png) | Two accounts after registration and login: `exportKey`, a 256-character record that is not a password hash, per-request session credentials. |
+| ![Signed logs](docs/assets/screens/03-signed-logs.png) | The workspace chain (create, invite, accept) and the member-devices proof that pins every log head at one clock. |
+| ![Encrypted relay](docs/assets/screens/04-encrypted-relay.png) | Two clients syncing through a relay that holds ciphertext, with presence on a separate channel. |
+| ![Capability link](docs/assets/screens/05-capability-link.png) | A link whose key lives in the URL fragment; the visitor reads, the server cannot open it. |
+| ![What the server holds](docs/assets/screens/06-server-view.png) | The operator's view: registration records, wrapped keys, snapshots, updates — and zero plaintext bytes. |
+
+Those images are screenshots of the real demo (`npm run demo:web`), not mockups: the page runs the
+whole protocol in the browser, including the server.
 
 ## Documentation
 
-| Document | What it answers |
+| Document | Answers |
 |---|---|
-| [docs/architecture.md](docs/architecture.md) | how the modules fit, what talks to what, why the boundaries are where they are |
-| [docs/protocol.md](docs/protocol.md) | exact wire formats, byte layouts, AAD, signature domains, clocks, error registry |
-| [docs/key-hierarchy.md](docs/key-hierarchy.md) | every key, who can derive it, and how rotation works |
-| [docs/threat-model.md](docs/threat-model.md) | the four trust tiers and the claims we are allowed to make |
-| [docs/decisions.md](docs/decisions.md) | the ADRs, including the places we deliberately differ from prior art |
-| [docs/microvms.md](docs/microvms.md) | how this plugs into a box: secret proxy, snapshots, audit |
-| [docs/testing.md](docs/testing.md) | what is covered, what is not, how to add a case |
-| [docs/provenance.md](docs/provenance.md) | what is ours, what inspired it, what the licences require |
+| [how-to-use.md](docs/how-to-use.md) | install, the API tour, recipes, and the gotchas that will bite you |
+| [architecture.md](docs/architecture.md) | module map, boundaries, request flows, what is deliberately absent |
+| [protocol.md](docs/protocol.md) | normative: byte layouts, AAD construction, signature domains, clocks, error registry |
+| [key-hierarchy.md](docs/key-hierarchy.md) | every key, who can derive it, how rotation works |
+| [threat-model.md](docs/threat-model.md) | four trust tiers and what each one may claim |
+| [decisions.md](docs/decisions.md) | 13 ADRs, including where this deliberately differs from prior art |
+| [microvms.md](docs/microvms.md) | wiring it into a box: proxy vs attested secrets, snapshots, audit |
+| [testing.md](docs/testing.md) | what is tested, what is not, the gate before production |
+| [provenance.md](docs/provenance.md) | what inspired the design and what was not copied |
+
+## Explainer
+
+The 36-second film above is a HyperFrames composition in
+[`video/acrylmicrovmts-explainer`](video/acrylmicrovmts-explainer). It is silent and loops, designed
+to sit in a page hero, and every label is a property of the code:
+
+`One password. A key the server never sees.` → `Wrap one key. Derive the rest.` →
+`The relay verifies what it cannot read.` → `A link is a key in the fragment.` →
+`Zero plaintext bytes. Nothing to leak.`
+
+Run `npx hyperframes check` in that directory; the project passes lint, runtime, layout, motion and
+contrast checks.
+
+## Build and test
+
+```sh
+npm run check   # typecheck + 106 tests + build
+```
+
+| Area | Tests | Highlights |
+|---|---|---|
+| `crypto` | 19 | HKDF pinned against Node's implementation, AEAD tamper, signature domains |
+| `opaque` | 8 | stable `exportKey`, dummy records, single-use attempts, pinned server key, credential window |
+| `keyring` | 20 | key boxes, the four field checks, trace replay, vault, recovery |
+| `chain` + `proof` | 28 | reorder/tamper/downgrade, invitations, last-admin guard, proof monotonicity |
+| `relay` + `share` + `transport` + `ephemeral` | 21 | clock gates, rotation, viewer vs editor links, revocation, WS round-trip and reconnect, presence replay |
+| `audit` | 7 | hash chain, reorder, tampered payload, author allow-list |
+
+The adversarial cases are the interesting ones: relay re-entrancy, aliased clock tables, clock
+accounting, swapped ciphertexts, cross-document replay. [docs/testing.md](docs/testing.md) explains
+each and lists what is still missing (golden vectors, property tests, an external review).
 
 ## Status
 
-Prototype. No external audit. The protocol is stable enough to build on and small enough to
-review in an afternoon; it is not yet something to put in front of a paying tenant without the
-review gate described in [docs/testing.md](docs/testing.md).
+Prototype. **No external audit.** The protocol is stable enough to build on and small enough to
+review in an afternoon; it is not something to put in front of a paying tenant without the review
+gate in [docs/testing.md](docs/testing.md).
 
-MIT licensed. Copyright 2026 ACRYL.dev.
+- Protects you against a stolen database and a curious operator (tiers A and B).
+- Does **not** protect against an operator that serves modified client code, or against secrets in
+  a running VM's memory. [docs/threat-model.md](docs/threat-model.md) is explicit about this.
+- The relay is in memory; a production deployment swaps the `Map` for Postgres and keeps the file
+  shape.
+
+MIT licensed. Copyright 2026 ACRYL.dev. Provenance and attributions in
+[NOTICE.md](NOTICE.md) and [docs/provenance.md](docs/provenance.md).

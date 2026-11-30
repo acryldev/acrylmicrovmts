@@ -1,0 +1,343 @@
+<template>
+  <style>
+    @font-face { font-family: "Manrope"; src: url("assets/fonts/manrope.woff2") format("woff2"); font-weight: 200 800; }
+    @font-face { font-family: "DM Mono"; src: url("assets/fonts/dm-mono-400.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "DM Mono"; src: url("assets/fonts/dm-mono-500.woff2") format("woff2"); font-weight: 500; }
+
+    #root {
+      --ground: oklch(0.985 0.003 230);
+      --ink: oklch(0.18 0.016 240);
+      --muted: oklch(0.49 0.018 240);
+      --border: oklch(0.86 0.012 230);
+      --surface: oklch(0.965 0.006 230);
+      --card: oklch(0.995 0.002 230);
+      --cyan: oklch(0.72 0.18 200);
+      --magenta: oklch(0.7 0.2 320);
+      --yellow: oklch(0.82 0.19 95);
+      --teal: oklch(0.48 0.14 205);
+      --green: oklch(0.6 0.15 155);
+      position: absolute; inset: 0; overflow: hidden;
+      background: var(--ground); color: var(--ink);
+      font-family: "Manrope", sans-serif;
+    }
+    #root * { box-sizing: border-box; }
+
+    .grid {
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(to right, color-mix(in oklab, var(--border) 55%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in oklab, var(--border) 55%, transparent) 1px, transparent 1px);
+      background-size: 56px 56px;
+    }
+
+    /* intro and outro share one block, so the loop is seamless */
+    #intro {
+      position: absolute; inset: 0; z-index: 5;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 22px; text-align: center;
+    }
+    #intro .mark {
+      width: 104px; height: 104px; border-radius: 28px;
+      background: linear-gradient(120deg, var(--cyan), var(--magenta) 55%, var(--yellow));
+      box-shadow: 0 26px 70px oklch(0.2 0.02 240 / 0.18);
+    }
+    #intro .wordmark { font: 700 26px/1 "Manrope", sans-serif; letter-spacing: -0.01em; }
+    #intro .wordmark span { color: var(--muted); font-weight: 500; }
+    #intro h1 { font: 800 82px/1.02 "Manrope", sans-serif; letter-spacing: -0.04em; margin-top: 10px; }
+    #intro p { font: 400 21px/1 "DM Mono", monospace; color: var(--muted); letter-spacing: 0.02em; }
+
+    /* left column */
+    .eyebrow { position: absolute; left: 150px; top: 296px; font: 500 21px/1 "DM Mono", monospace; letter-spacing: 0.16em; color: var(--teal); opacity: 0; }
+    .cap { position: absolute; left: 150px; top: 344px; width: 580px; font-size: 60px; font-weight: 760; line-height: 1.06; letter-spacing: -0.028em; opacity: 0; }
+    .cap .w { display: inline-block; opacity: 0; filter: blur(8px); }
+    .hl { background: linear-gradient(100deg, var(--cyan), var(--magenta) 55%, var(--yellow)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 0.08em; }
+
+    /* cards */
+    .card {
+      position: absolute; border: 2px solid var(--ink); border-radius: 10px;
+      background: var(--card); box-shadow: 0 22px 60px oklch(0.12 0.02 240 / 0.10);
+      opacity: 0;
+    }
+    .card .hd {
+      height: 54px; border-bottom: 2px solid var(--border); display: flex; align-items: center;
+      padding: 0 22px; font: 500 20px/1 "DM Mono", monospace; letter-spacing: 0.08em; color: var(--muted);
+    }
+    .card .hd b { color: var(--ink); font-weight: 500; }
+    .rows { padding: 18px 22px; display: flex; flex-direction: column; gap: 12px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; font: 400 21px/1.2 "DM Mono", monospace; }
+    .row .k { color: var(--muted); }
+    .row .v { color: var(--ink); }
+    .row .no { color: oklch(0.6 0.21 25); }
+    .row .yes { color: var(--green); }
+    .dots { font: 400 26px/1 "DM Mono", monospace; letter-spacing: 0.22em; color: var(--ink); }
+
+    .chip {
+      position: absolute; padding: 12px 18px; border: 2px solid var(--ink); border-radius: 4px;
+      background: var(--card); white-space: nowrap; font: 500 22px/1 "DM Mono", monospace; opacity: 0;
+      z-index: 4;
+    }
+    .chip.accent { border-color: var(--teal); color: var(--teal); }
+    .chip.good { border-color: var(--green); color: var(--green); }
+    .chip.bad { border-color: oklch(0.6 0.21 25); color: oklch(0.6 0.21 25); }
+
+    .node {
+      position: absolute; border: 3px solid var(--ink); border-radius: 999px; background: var(--card);
+      display: flex; align-items: center; justify-content: center; font: 500 24px/1 "DM Mono", monospace;
+      opacity: 0; box-shadow: 0 18px 50px oklch(0.12 0.02 240 / 0.10);
+    }
+    .small { font: 400 18px/1 "DM Mono", monospace; color: var(--muted); }
+
+    .bar { position: absolute; height: 18px; border-radius: 9px; background: var(--surface); border: 2px solid var(--border); opacity: 0; }
+    .bar.fill { background: color-mix(in oklab, var(--teal) 22%, var(--card)); border-color: color-mix(in oklab, var(--teal) 45%, var(--border)); }
+
+    .url {
+      position: absolute; border: 2px solid var(--ink); border-radius: 10px; background: var(--card);
+      display: flex; align-items: center; padding: 0 24px; font: 400 25px/1 "DM Mono", monospace; opacity: 0; gap: 6px;
+    }
+    .url .frag { color: var(--teal); background: color-mix(in oklab, var(--cyan) 22%, var(--card)); border-radius: 6px; padding: 8px 10px; }
+
+    .doc-line { font: 400 21px/1.5 "Manrope", sans-serif; opacity: 0; }
+    .tick { font: 500 19px/1 "DM Mono", monospace; letter-spacing: 0.06em; }
+    .tick.ok { color: var(--green); }
+    .tick.no { color: oklch(0.62 0.19 25); }
+  </style>
+
+  <div id="root" data-composition-id="explainer" data-width="1920" data-height="1080">
+    <div class="grid"></div>
+
+    <div id="intro">
+      <div class="mark"></div>
+      <div class="wordmark">ACRYL microVMs <span>/</span> e2ee core</div>
+      <h1>Encrypted at rest.<br />Blind by design.</h1>
+      <p>OPAQUE login · derivation traces · signed logs · encrypted relay</p>
+    </div>
+
+    <!-- A · LOGIN -->
+    <div class="eyebrow" id="eb1">LOGIN</div>
+    <div class="cap" id="c1">
+      <span class="w">One</span> <span class="w">password.</span><br />
+      <span class="w">A</span> <span class="w">key</span> <span class="w">the</span> <span class="w">server</span>
+      <span class="w"><span class="hl">never sees.</span></span>
+    </div>
+
+    <div class="card" id="login" style="left: 820px; top: 300px; width: 430px; height: 320px">
+      <div class="hd"><b>sign in</b></div>
+      <div class="rows">
+        <div class="row"><span class="k">user</span><span class="v">alice@example.com</span></div>
+        <div class="row"><span class="k">password</span><span class="dots">••••••••</span></div>
+        <div class="row"><span class="k">sent</span><span class="v no">nothing</span></div>
+      </div>
+    </div>
+
+    <div class="card" id="device" style="left: 1350px; top: 300px; width: 460px; height: 320px">
+      <div class="hd"><b>main device</b></div>
+      <div class="rows">
+        <div class="row"><span class="k">exportKey</span><span class="v">t7gU…</span></div>
+        <div class="row"><span class="k">HKDF</span><span class="v">m_device</span></div>
+        <div class="row"><span class="k">unlocks</span><span class="v yes">to RAM only</span></div>
+      </div>
+    </div>
+
+    <div class="card" id="server" style="left: 820px; top: 676px; width: 990px; height: 150px">
+      <div class="hd"><b>server</b> · what it stores</div>
+      <div class="rows" style="flex-direction: row; gap: 46px">
+        <div class="row"><span class="k">password</span><span class="v no">—</span></div>
+        <div class="row"><span class="k">exportKey</span><span class="v no">—</span></div>
+        <div class="row"><span class="k">registration record</span><span class="v">256 chars</span></div>
+        <div class="row"><span class="k">password hash</span><span class="v no">does not exist</span></div>
+      </div>
+    </div>
+
+    <div class="chip accent" id="exportKey" data-layout-allow-overlap>exportKey</div>
+
+    <!-- B · KEY HIERARCHY -->
+    <div class="eyebrow" id="eb2">KEY HIERARCHY</div>
+    <div class="cap" id="c2">
+      <span class="w">Wrap</span> <span class="w">one</span> <span class="w">key.</span><br />
+      <span class="w"><span class="hl">Derive</span></span> <span class="w">the</span> <span class="w">rest.</span>
+    </div>
+
+    <svg id="links" style="position: absolute; left: 760px; top: 0; width: 1160px; height: 1080px; opacity: 0">
+      <path d="M 480 400 L 480 540" stroke="oklch(0.49 0.018 240)" stroke-width="3" stroke-dasharray="8 8" fill="none" />
+      <path d="M 480 400 L 830 540" stroke="oklch(0.49 0.018 240)" stroke-width="3" stroke-dasharray="8 8" fill="none" />
+      <path d="M 480 470 L 480 700" stroke="oklch(0.49 0.018 240)" stroke-width="3" stroke-dasharray="8 8" fill="none" />
+    </svg>
+
+    <div class="node" id="wsKey" style="left: 1100px; top: 300px; width: 300px; height: 104px">workspace key</div>
+
+    <div class="card" id="dev1" style="left: 1000px; top: 540px; width: 250px; height: 150px">
+      <div class="hd"><b>laptop</b></div>
+      <div class="rows"><div class="row"><span class="k">box</span><span class="v">crypto_box</span></div></div>
+    </div>
+    <div class="card" id="dev2" style="left: 1330px; top: 540px; width: 250px; height: 150px">
+      <div class="hd"><b>phone</b></div>
+      <div class="rows"><div class="row"><span class="k">box</span><span class="v">crypto_box</span></div></div>
+    </div>
+
+    <div class="card" id="trace" style="left: 940px; top: 780px; width: 880px; height: 170px">
+      <div class="hd"><b>published trace</b> · no keys in it</div>
+      <div class="rows" style="flex-direction: row; gap: 18px; align-items: center">
+        <span class="small">folder__</span><span class="small">→</span>
+        <span class="small">snapshot</span><span class="small">→</span>
+        <span class="small">doctitle</span>
+        <span class="tick ok" style="margin-left: 22px">subkeyId 16 B each</span>
+      </div>
+    </div>
+
+    <!-- C · RELAY -->
+    <div class="eyebrow" id="eb3">SYNC</div>
+    <div class="cap" id="c3">
+      <span class="w">The</span> <span class="w">relay</span> <span class="w">verifies</span><br />
+      <span class="w">what</span> <span class="w">it</span> <span class="w">cannot</span>
+      <span class="w"><span class="hl">read.</span></span>
+    </div>
+
+    <div class="card" id="ca" style="left: 780px; top: 300px; width: 290px; height: 210px">
+      <div class="hd"><b>alice</b></div>
+      <div class="rows">
+        <div class="row"><span class="k">clock</span><span class="v">7</span></div>
+        <div class="row"><span class="k">draft</span><span class="v">"hello"</span></div>
+      </div>
+    </div>
+    <div class="card" id="cb" style="left: 1600px; top: 300px; width: 290px; height: 210px">
+      <div class="hd"><b>bob</b></div>
+      <div class="rows">
+        <div class="row"><span class="k">clock</span><span class="v">7</span></div>
+        <div class="row"><span class="k">draft</span><span class="v">"hello"</span></div>
+      </div>
+    </div>
+
+    <div class="card" id="relay" style="left: 1120px; top: 540px; width: 400px; height: 348px">
+      <div class="hd"><b>relay</b> · ciphertext only</div>
+      <div class="bar" style="left: 26px; top: 76px; width: 348px"></div>
+      <div class="bar fill" style="left: 26px; top: 110px; width: 240px"></div>
+      <div class="bar" style="left: 26px; top: 144px; width: 300px"></div>
+      <div class="rows" style="padding-top: 178px; gap: 8px">
+        <div class="row"><span class="k">signature</span><span class="tick ok">✓</span></div>
+        <div class="row"><span class="k">clock 8</span><span class="tick ok">✓</span></div>
+        <div class="row"><span class="k">key generation</span><span class="tick no">rotation</span></div>
+      </div>
+    </div>
+
+    <div class="chip" id="upd" data-layout-allow-overlap>update · clock 8</div>
+    <div class="chip good" id="out" data-layout-allow-overlap>applied</div>
+
+    <!-- D · SHARING -->
+    <div class="eyebrow" id="eb4">SHARING</div>
+    <div class="cap" id="c4">
+      <span class="w">A</span> <span class="w">link</span> <span class="w">is</span> <span class="w">a</span>
+      <span class="w">key</span> <span class="w">in</span> <span class="w">the</span>
+      <span class="w"><span class="hl">fragment.</span></span>
+    </div>
+
+    <div class="url" id="url" style="left: 820px; top: 300px; width: 1010px; height: 96px">
+      <span>https://app.acryl.dev/s/</span><span class="small">doc_7f2a</span><span>/</span><span class="small">tok_91c</span><span class="frag">#key=…</span>
+    </div>
+
+    <div class="card" id="srv2" style="left: 820px; top: 470px; width: 430px; height: 230px">
+      <div class="hd"><b>server</b></div>
+      <div class="rows">
+        <div class="row"><span class="k">token</span><span class="tick ok">✓</span></div>
+        <div class="row"><span class="k">device bundle</span><span class="tick ok">✓</span></div>
+        <div class="row"><span class="k">fragment key</span><span class="tick no">never sent</span></div>
+        <div class="row"><span class="k">can open it</span><span class="tick no">✕</span></div>
+      </div>
+    </div>
+
+    <div class="card" id="visitor" style="left: 1330px; top: 470px; width: 500px; height: 230px">
+      <div class="hd"><b>visitor</b> · read only</div>
+      <div class="rows">
+        <div class="doc-line" id="d1">Hello from Alice.</div>
+        <div class="doc-line" id="d2">A clocked update, no snapshot needed.</div>
+        <div class="doc-line" id="d3" style="margin-top: 6px"><span class="tick ok">opened from the fragment</span></div>
+      </div>
+    </div>
+
+    <!-- E · CLOSE -->
+    <div class="eyebrow" id="eb5">ACRYL MICROVMS</div>
+    <div class="cap" id="c5" style="top: 380px; font-size: 64px; width: 620px">
+      <span class="w">Zero</span> <span class="w">plaintext</span> <span class="w">bytes.</span><br />
+      <span class="w"><span class="hl">Nothing to leak.</span></span>
+    </div>
+    <div class="chip good" id="zero" style="left: 830px; top: 700px">0 plaintext bytes</div>
+  </div>
+
+  <script>
+    const master = gsap.timeline({ paused: true });
+    const tl = gsap.timeline();
+    const E_IN = "expo.out";
+    const MOVE = "power3.inOut";
+
+    const capIn = (id, t) => {
+      tl.to(id, { opacity: 1, duration: 0.01 }, t);
+      tl.to(`${id} .w`, { opacity: 1, filter: "blur(0px)", duration: 0.2, stagger: 0.07, ease: "power4.out" }, t);
+    };
+    const capOut = (id, t) => tl.to(id, { opacity: 0, filter: "blur(8px)", duration: 0.22, ease: "power2.in" }, t);
+    const show = (id, t, d = 0.35) => tl.to(id, { opacity: 1, duration: d, ease: "power2.out" }, t);
+    const hide = (id, t, d = 0.22) => tl.to(id, { opacity: 0, duration: d, ease: "power2.in" }, t);
+    const fly = (id, t, [x0, y0], [x1, y1], d = 0.9) => {
+      tl.set(id, { x: x0, y: y0, xPercent: -50, yPercent: -50 }, t);
+      tl.fromTo(id, { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.22, ease: E_IN, immediateRender: false }, t);
+      tl.to(id, { x: x1, y: y1, duration: d, ease: MOVE }, t + 0.22);
+      hide(id, t + 0.22 + d + 0.5, 0.2);
+    };
+
+    // A · LOGIN (story 0-5.8)
+    show("#eb1", 0.2);
+    capIn("#c1", 0.35);
+    tl.fromTo("#login", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: E_IN, immediateRender: false }, 0.5);
+    show("#server", 1.0);
+    tl.fromTo("#device", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: E_IN, immediateRender: false }, 1.8);
+    fly("#exportKey", 2.2, [1160, 470], [1450, 430], 0.9);
+    capOut("#c1", 5.0);
+    hide(["#eb1", "#login", "#device", "#server"], 5.2, 0.3);
+
+    // B · KEY HIERARCHY (story 5.8-12.4)
+    show("#eb2", 5.9);
+    capIn("#c2", 6.0);
+    tl.fromTo("#wsKey", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: E_IN, immediateRender: false }, 6.2);
+    show("#links", 6.8, 0.3);
+    tl.fromTo("#dev1", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: E_IN, immediateRender: false }, 7.0);
+    tl.fromTo("#dev2", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: E_IN, immediateRender: false }, 7.3);
+    tl.fromTo("#trace", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: E_IN, immediateRender: false }, 8.4);
+    capOut("#c2", 11.4);
+    hide(["#eb2", "#wsKey", "#dev1", "#dev2", "#trace", "#links"], 11.6, 0.3);
+
+    // C · RELAY (story 12.4-19.4)
+    show("#eb3", 12.5);
+    capIn("#c3", 12.6);
+    tl.fromTo(["#ca", "#cb"], { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.15, ease: E_IN, immediateRender: false }, 12.8);
+    tl.fromTo("#relay", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: E_IN, immediateRender: false }, 13.4);
+    tl.to("#relay .bar", { opacity: 1, duration: 0.25, stagger: 0.14 }, 13.9);
+    fly("#upd", 14.8, [980, 470], [1320, 640], 0.9);
+    fly("#out", 16.0, [1320, 640], [1740, 470], 0.9);
+    capOut("#c3", 17.6);
+    hide(["#eb3", "#ca", "#cb", "#relay"], 17.8, 0.3);
+
+    // D · SHARING (story 19.4-25.8)
+    show("#eb4", 18.0);
+    capIn("#c4", 18.1);
+    tl.fromTo("#url", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: E_IN, immediateRender: false }, 18.2);
+    tl.fromTo("#url .frag", { backgroundColor: "oklch(0.995 0.002 230)" }, { backgroundColor: "oklch(0.89 0.16 190)", duration: 0.4 }, 20.6);
+    tl.fromTo("#srv2", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: E_IN, immediateRender: false }, 18.5);
+    tl.fromTo("#visitor", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: E_IN, immediateRender: false }, 18.7);
+    tl.to("#visitor .doc-line", { opacity: 1, duration: 0.3, stagger: 0.3 }, 19.0);
+    capOut("#c4", 23.9);
+    hide(["#eb4", "#url", "#srv2", "#visitor"], 24.6, 0.3);
+
+    // E · CLOSE (story 25.8-33.8)
+    show("#eb5", 24.2);
+    capIn("#c5", 24.3);
+    show("#zero", 25.6, 0.4);
+    capOut("#c5", 30.9);
+    hide(["#eb5", "#zero"], 31.1, 0.3);
+
+    // The opening frame and the closing frame are the same, so the film loops.
+    master.set("#intro", { opacity: 1, filter: "blur(0px)" }, 0);
+    master.to("#intro", { opacity: 0, filter: "blur(8px)", duration: 0.5, ease: "power2.in" }, 1.9);
+    master.add(tl, 2.2);
+    master.fromTo("#intro", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.7, ease: "power2.out", immediateRender: false }, 33.6);
+
+    window.__timelines["explainer"] = master;
+  </script>
+</template>

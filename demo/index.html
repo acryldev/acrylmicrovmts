@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ACRYL microVMs · E2EE core — protocol control room</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark" aria-hidden="true"></span>
+        <span class="brand-text">ACRYL microVMs <span class="slash">/</span> e2ee core</span>
+      </div>
+      <div class="topbar-actions">
+        <span class="pill" id="run-state">idle</span>
+        <button class="btn primary" id="run">Run the protocol</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="eyebrow">protocol control room · everything below runs in this tab</p>
+        <h1>A server that stores your secrets<br />and cannot read them.</h1>
+        <p class="lede">
+          One password becomes a key. That key is never sent. Members, devices and snapshots are
+          signed logs. The relay holds ciphertext, counts clocks, and refuses what it cannot verify.
+        </p>
+        <div class="hero-grid">
+          <div class="hero-card">
+            <span class="k">password</span>
+            <span class="arrow">→</span>
+            <span class="k">exportKey</span>
+            <span class="arrow">→</span>
+            <span class="k">workspace key</span>
+            <span class="arrow">→</span>
+            <span class="k">snapshot key</span>
+          </div>
+          <div class="hero-card mono" id="hero-metric">waiting for a run…</div>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="login">
+        <div class="panel-head">
+          <h2><span class="num">01</span> OPAQUE login</h2>
+          <span class="hint">the server gets no password, no hash, no verifier</span>
+        </div>
+        <div class="grid two" id="login-cards">
+          <article class="card muted" data-user="alice">
+            <h3>alice@example.com</h3>
+            <dl><dt>status</dt><dd class="status">queued</dd></dl>
+          </article>
+          <article class="card muted" data-user="bob">
+            <h3>bob@example.com</h3>
+            <dl><dt>status</dt><dd class="status">queued</dd></dl>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="chains">
+        <div class="panel-head">
+          <h2><span class="num">02</span> Signed logs</h2>
+          <span class="hint">one engine, three schemas: devices · membership · share devices</span>
+        </div>
+        <div class="grid two">
+          <article class="card">
+            <h3>Workspace chain</h3>
+            <ol class="events" id="ws-events"><li class="muted">…</li></ol>
+          </article>
+          <article class="card">
+            <h3>Member-devices proof</h3>
+            <dl id="proof-facts">
+              <dt>clock</dt><dd>—</dd>
+              <dt>chain head</dt><dd class="mono">—</dd>
+              <dt>members</dt><dd>—</dd>
+            </dl>
+            <p class="note">
+              A single signed object pins every log head at one logical instant. Clients advance it;
+              the server can only refuse it.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="relay">
+        <div class="panel-head">
+          <h2><span class="num">03</span> Encrypted relay</h2>
+          <span class="hint">snapshot + clocked updates + presence, all ciphertext</span>
+        </div>
+        <div class="grid two">
+          <article class="card editor" data-client="alice">
+            <header><h3>Alice's client</h3><span class="presence" data-presence="alice">offline</span></header>
+            <ol class="log" id="alice-log"></ol>
+            <form class="composer" data-composer="alice">
+              <input name="line" placeholder="type a line and press enter" autocomplete="off" />
+            </form>
+            <p class="clocks mono" data-clocks="alice">clocks —</p>
+          </article>
+          <article class="card editor" data-client="bob">
+            <header><h3>Bob's client</h3><span class="presence" data-presence="bob">offline</span></header>
+            <ol class="log" id="bob-log"></ol>
+            <form class="composer" data-composer="bob">
+              <input name="line" placeholder="type a line and press enter" autocomplete="off" />
+            </form>
+            <p class="clocks mono" data-clocks="bob">clocks —</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="share">
+        <div class="panel-head">
+          <h2><span class="num">04</span> Capability link</h2>
+          <span class="hint">the key lives in the URL fragment; the server never sees it</span>
+        </div>
+        <div class="grid two">
+          <article class="card">
+            <h3>Share link</h3>
+            <p class="mono url" id="share-url">—</p>
+            <div class="row">
+              <span class="pill small" id="share-role">VIEWER</span>
+              <button class="btn ghost" id="revoke">Revoke</button>
+            </div>
+            <p class="note" id="share-note">
+              The link is a virtual device on the document chain. The server stores its public key
+              and an encrypted bundle, never the fragment key.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Visitor view</h3>
+            <ol class="log" id="visitor-log"><li class="muted">open a link to see content</li></ol>
+            <p class="note" id="visitor-note">read-only · no account · no fragment sent</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="server">
+        <div class="panel-head">
+          <h2><span class="num">05</span> What the server holds</h2>
+          <span class="hint">ciphertext, counters, public keys</span>
+        </div>
+        <div class="grid metrics">
+          <div class="metric"><span class="n" id="m-users">0</span><span class="l">users</span></div>
+          <div class="metric"><span class="n" id="m-records">0</span><span class="l">registration records</span></div>
+          <div class="metric"><span class="n" id="m-snapshots">0</span><span class="l">snapshots</span></div>
+          <div class="metric"><span class="n" id="m-updates">0</span><span class="l">updates</span></div>
+          <div class="metric"><span class="n" id="m-plaintext">0</span><span class="l">plaintext bytes</span></div>
+        </div>
+        <article class="card">
+          <table class="dump" id="dump">
+            <thead><tr><th>row</th><th>value the operator can read</th></tr></thead>
+            <tbody><tr><td colspan="2" class="muted">run the protocol…</td></tr></tbody>
+          </table>
+        </article>
+      </section>
+
+      <footer class="footer">
+        <span>ACRYL microVMs · <a href="https://github.com/acryldev/acrylmicrovmts">github.com/acryldev/acrylmicrovmts</a></span>
+        <span class="mono">MIT · prototype, not audited</span>
+      </footer>
+    </main>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
