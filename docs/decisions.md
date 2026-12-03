@@ -174,3 +174,13 @@ was copied from the AGPL reference application. Dependencies are MIT/Apache-2.0 
 has to be written down while it is still true, not reconstructed later.
 
 **Cost.** One page that must be kept honest as the code changes.
+
+---
+
+## ADR-014 - Bitwarden compatibility is written by us, and the project stays MIT
+
+**Decision.** The Bitwarden-compatible server API (spec 001) is written by us in TypeScript. We work from Bitwarden's public help pages and from the requests the official clients make. Vaultwarden (AGPL-3.0) and the Bitwarden server repository (partly the source-available Bitwarden License) are not copied, and the people who implement the API do not read their source. Infisical agent-vault (MIT outside `ee/`) may be used with its notice in `NOTICE.md`; `ee/` never.
+
+**Rejected.** Forking Vaultwarden: full compatibility at once, but its part would be AGPL-3.0, with source owed to every user of the hosted service, and Rust beside this TypeScript core.
+
+**Cost.** We build and keep up the API surface ourselves, and the official clients are our compatibility test. Owner decision 2026-12-03.
