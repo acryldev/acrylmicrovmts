@@ -21,7 +21,7 @@ const Version = z.number().int().nonnegative();
 export const CreateUserTransaction = z.object({
   type: z.literal("create"),
   id: z.string(),
-  email: z.string().email(),
+  email: z.email(),
   encryptionPublicKey: z.string(),
   encryptionPublicKeySignature: z.string(),
   prevEventHash: z.null(),
@@ -34,7 +34,7 @@ export const AddDeviceTransaction = z.object({
   deviceSigningKeyProof: z.string(),
   encryptionPublicKey: z.string(),
   encryptionPublicKeySignature: z.string(),
-  expiresAt: z.string().datetime().optional(),
+  expiresAt: z.iso.datetime().optional(),
   prevEventHash: z.string(),
   version: Version,
 });

@@ -32,7 +32,7 @@ export const AddShareDeviceTransaction = z.object({
   encryptionPublicKey: z.string(),
   encryptionPublicKeySignature: z.string(),
   role: DocumentShareRole,
-  expiresAt: z.string().datetime().optional(),
+  expiresAt: z.iso.datetime().optional(),
   prevEventHash: z.string(),
   version: Version,
 });

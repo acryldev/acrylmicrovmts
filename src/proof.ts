@@ -24,7 +24,7 @@ export const PROOF_VERSION = 0;
 export const MemberDevicesProofData = z.object({
   clock: z.number().int().nonnegative(),
   workspaceChainHash: z.string(),
-  userChainHashes: z.record(z.string()),
+  userChainHashes: z.record(z.string(), z.string()),
 });
 
 export type MemberDevicesProofData = z.infer<typeof MemberDevicesProofData>;
