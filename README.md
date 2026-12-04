@@ -133,6 +133,7 @@ read the key at use time. See [docs/agent-broker.md](docs/agent-broker.md) for t
 | Document | Answers |
 |---|---|
 | [how-to-use.md](docs/how-to-use.md) | install, the API tour, recipes, and the gotchas that will bite you |
+| [vault-server.md](docs/vault-server.md) | the Bitwarden-compatible vault server: run it yourself, endpoints, what it can see |
 | [agent-broker.md](docs/agent-broker.md) | credentials an agent may use but cannot read: policy, tokens, wiring, limits |
 | [architecture.md](docs/architecture.md) | module map, boundaries, request flows, what is deliberately absent |
 | [protocol.md](docs/protocol.md) | normative: byte layouts, AAD construction, signature domains, clocks, error registry |
