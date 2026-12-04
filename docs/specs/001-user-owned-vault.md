@@ -61,6 +61,10 @@ This is an engineering reading of the licences, not legal advice. Before a publi
 - **Q2, answered: both, and fully independent.** webboxes.ai offers the vault as a service, and because the project is open source anyone can run the same vault on their own machine or server without webboxes.ai: one package, the same server, nothing that only works on webboxes.ai. "It is OSS, so it has to give benefit to all."
 - **Q1, answered: after P1-P3, sharing (P4) first, then two-step login, then mobile push.**
 
+## Status
+
+- **P1 core: done on branch `vault-p1`.** The official CLI drives it end to end (`scripts/bw-cli-proof.mjs`); see `docs/vault-server.md`. Still open from the P1 criterion: the browser extension and the desktop app (not run yet), and the web-vault registration flow (`register/send-verification-email`, `register/finish`), which the apps may use instead of the legacy register route.
+
 ## Open questions for the owner
 
 - **Q3** Pricing and limits, if any.

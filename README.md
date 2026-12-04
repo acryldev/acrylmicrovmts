@@ -144,6 +144,7 @@ read the key at use time. See [docs/agent-broker.md](https://github.com/acryldev
 | Document | Answers |
 |---|---|
 | [how-to-use.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/how-to-use.md) | install, the API tour, recipes, and the gotchas that will bite you |
+| [vault-server.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/vault-server.md) | the Bitwarden-compatible vault server: run it yourself, endpoints, what it can see |
 | [agent-broker.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/agent-broker.md) | credentials an agent may use but cannot read: policy, tokens, wiring, limits |
 | [architecture.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/architecture.md) | module map, boundaries, request flows, what is deliberately absent |
 | [protocol.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/protocol.md) | normative: byte layouts, AAD construction, signature domains, clocks, error registry |
