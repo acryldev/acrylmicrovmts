@@ -15,7 +15,7 @@ export * from "./secrets.js";
 export * from "./server.js";
 export * from "./store.js";
 
-export interface ServeOptions extends Partial<Pick<VaultServerOptions, "allowRegistration" | "tls" | "log">> {
+export interface ServeOptions extends Partial<Pick<VaultServerOptions, "allowRegistration" | "tls" | "log" | "version">> {
   dataDir: string;
   port: number;
   host?: string;
@@ -29,6 +29,7 @@ export async function serveVault(options: ServeOptions): Promise<Server> {
     allowRegistration: options.allowRegistration,
     tls: options.tls,
     log: options.log,
+    version: options.version,
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

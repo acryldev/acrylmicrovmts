@@ -40,6 +40,8 @@ export interface VaultServerOptions {
   now?: () => Date;
   /** One line per request: method, path, status. Never bodies or headers. */
   log?: (line: string) => void;
+  /** What the landing page and the startup block call this build. */
+  version?: string;
 }
 
 class HttpError extends Error {
@@ -92,6 +94,7 @@ export function createVaultServer(options: VaultServerOptions): Server {
   const { store, secrets } = options;
   const now = options.now ?? (() => new Date());
   const allowRegistration = options.allowRegistration ?? true;
+  const version = options.version ?? "dev";
   const failures = new Map<string, { count: number; resetAt: number }>();
   /** Single-use OPAQUE login states, by login id. They hold the pending session key, so they never leave memory. */
   const opaqueAttempts = new Map<string, { email: string; state: string; expiresAt: number }>();
@@ -680,6 +683,63 @@ export function createVaultServer(options: VaultServerOptions): Server {
     }
   };
 
+  /** The page a person sees at /: what this is, how to connect, and nothing external. */
+  const rootPage = (baseUrl: string) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>acrylmicrovmts vault server ${version}</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f6f6f8; color: #17171a; }
+main { max-width: 44rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+h1 { font-size: 1.35rem; margin: 0 0 .4rem; }
+h2 { font-size: 1rem; margin: 1.8rem 0 .6rem; }
+p { margin: 0 0 .8rem; }
+ol { padding-left: 1.2rem; display: grid; gap: .65rem; }
+code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+code { background: rgba(127,127,160,.16); padding: .1rem .35rem; border-radius: 4px; }
+pre { background: rgba(127,127,160,.12); padding: .7rem .8rem; border-radius: 8px; overflow-x: auto; margin: 0 0 .8rem; }
+.state { display: inline-block; font: 600 12px/1.4 system-ui, sans-serif; padding: .15rem .55rem; border-radius: 999px; background: rgba(4,120,87,.14); color: #0a7a55; }
+.off { background: rgba(180,83,9,.14); color: #b45309; }
+.small { font-size: 12.5px; opacity: .8; }
+@media (prefers-color-scheme: dark) {
+  body { background: #141416; color: #e8e8ea; }
+  a { color: #8ab4ff; }
+  .state { background: rgba(52,211,153,.16); color: #6ee7b7; }
+  .state.off { background: rgba(251,191,36,.14); color: #fbbf24; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>acrylmicrovmts vault server ${version}</h1>
+<p>A vault server that works with the Bitwarden apps. It stores only encrypted data: the server never sees your items or your master password.</p>
+<p><span class="state${allowRegistration ? "" : " off"}">${allowRegistration ? "Registration is open" : "Registration is closed"}</span></p>
+<h2>Connect</h2>
+<ol>
+<li>The apps and the Bitwarden CLI need https, even on localhost: start the server with <code>--tls-cert</code> and <code>--tls-key</code>, or put a TLS proxy in front.</li>
+<li>${allowRegistration ? `Create an account: <pre>acrylmicrovmts register --server ${baseUrl} --email you@example.com</pre>` : `Registration is closed, so no new account can be made here. Drop <code>--no-registration</code> to allow one.`}</li>
+<li>The Bitwarden CLI: <pre>bw config server ${baseUrl}</pre></li>
+<li>The Bitwarden apps: choose self-hosted as the server and enter <code>${baseUrl}</code>, then log in.</li>
+</ol>
+<p class="small">Prototype: use test entries only. Setup, certificates and backups: <a href="https://github.com/acryldev/acrylmicrovmts/blob/main/docs/vault-server.md">docs/vault-server.md</a></p>
+</main>
+</body>
+</html>
+`;
+
+  const sendHtml = (res: ServerResponse, html: string) => {
+    res.writeHead(200, {
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    });
+    res.end(html);
+  };
+
   const send = (res: ServerResponse, status: number, payload: unknown) => {
     const text = JSON.stringify(payload);
     res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -697,6 +757,12 @@ export function createVaultServer(options: VaultServerOptions): Server {
     try {
       const url = new URL(req.url ?? "/", "http://vault.local");
       const path = url.pathname.replace(/\/+$/, "").toLowerCase() || "/";
+      if (req.method === "GET" && (path === "/" || path === "/index.html")) {
+        const host = req.headers.host ?? "127.0.0.1:8087";
+        sendHtml(res, rootPage(`${options.tls ? "https" : "http"}://${host}`));
+        options.log?.(`GET ${path} 200`);
+        return;
+      }
       const hit = routes.find(([method, regex]) => method === req.method && regex.test(path));
       if (!hit) {
         const known = routes.some(([, regex]) => regex.test(path));

@@ -3,7 +3,7 @@
  * acrylmicrovmts - run the vault server, and create an account on it.
  *
  *   acrylmicrovmts serve    --port 8087 --data ./vault-data [--host 127.0.0.1]
- *                           [--tls-cert cert.pem --tls-key key.pem] [--no-registration] [--verbose]
+ *                           [--tls-cert cert.pem --tls-key key.pem] [--no-registration] [--verbose] [--quiet]
  *   acrylmicrovmts register --server https://vault.example --email you@example.com [--kdf argon2id|pbkdf2]
  *                           (password from $ACRYLMICROVMTS_PASSWORD or the first line of stdin)
  *
@@ -12,13 +12,64 @@
  */
 
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import { DEFAULT_KDF, createVaultAccount, serveVault } from "./vault/index.js";
 
-const usage = `usage:
-  acrylmicrovmts serve --port 8087 --data ./vault-data [--host 127.0.0.1] [--tls-cert F --tls-key F] [--no-registration] [--verbose]
+const require = createRequire(import.meta.url);
+const { version } = require("../package.json") as { version: string };
+
+export const usage = `usage:
+  acrylmicrovmts serve --port 8087 --data ./vault-data [--host 127.0.0.1] [--tls-cert F --tls-key F] [--no-registration] [--verbose] [--quiet]
   acrylmicrovmts register --server URL --email ADDRESS [--kdf argon2id|pbkdf2]   (password: $ACRYLMICROVMTS_PASSWORD or first line of stdin)`;
+
+export interface Io {
+  out: (line: string) => void;
+  err: (line: string) => void;
+}
+
+const consoleIo: Io = {
+  out: (line) => console.log(line),
+  err: (line) => console.error(line),
+};
+
+/** What `serve` prints below its listening line: what this is, and the commands that come next. */
+export function startupInstructions(input: {
+  url: string;
+  tls: boolean;
+  registration: boolean;
+  port: number;
+  dataDir: string;
+}): string[] {
+  const lines = [
+    "",
+    "acrylmicrovmts: a vault server that works with the Bitwarden apps. It stores only encrypted data.",
+    "Prototype: use test entries only.",
+    `Open ${input.url} in a browser for the same steps.`,
+    "",
+  ];
+
+  if (!input.tls) {
+    lines.push(
+      "The Bitwarden apps and CLI need https, even on localhost. Make a certificate for this machine:",
+      '  openssl req -x509 -newkey rsa:2048 -nodes -days 825 -keyout vault-key.pem -out vault-cert.pem \\',
+      '    -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"',
+      `  then start with: acrylmicrovmts serve --port ${input.port} --data ${input.dataDir} --tls-cert vault-cert.pem --tls-key vault-key.pem`,
+      "",
+    );
+  }
+
+  if (input.registration)
+    lines.push(
+      `register:       ACRYLMICROVMTS_PASSWORD='a long passphrase' acrylmicrovmts register --server ${input.url} --email you@example.com`,
+    );
+  else lines.push("Registration is closed (--no-registration): no new account can be made.");
+
+  lines.push(`Bitwarden CLI:  bw config server ${input.url}`);
+  return lines;
+}
 
 async function readPassword(): Promise<string> {
   const fromEnv = process.env.ACRYLMICROVMTS_PASSWORD;
@@ -26,8 +77,14 @@ async function readPassword(): Promise<string> {
   return readFileSync(0, "utf8").split("\n")[0] ?? "";
 }
 
-async function main(): Promise<number> {
-  const [command, ...rest] = process.argv.slice(2);
+/** Runs one command line. Returns the exit code; `serve` returns -1 while the server runs. */
+export async function main(argv: string[] = process.argv.slice(2), io: Io = consoleIo): Promise<number> {
+  if (argv.includes("--help") || argv.includes("-h")) {
+    io.out(usage);
+    return 0;
+  }
+
+  const [command, ...rest] = argv;
   const { values } = parseArgs({
     args: rest,
     options: {
@@ -38,6 +95,7 @@ async function main(): Promise<number> {
       "tls-key": { type: "string" },
       "no-registration": { type: "boolean", default: false },
       verbose: { type: "boolean", default: false },
+      quiet: { type: "boolean", default: false },
       server: { type: "string" },
       email: { type: "string" },
       kdf: { type: "string", default: "argon2id" },
@@ -48,16 +106,28 @@ async function main(): Promise<number> {
     const cert = values["tls-cert"];
     const key = values["tls-key"];
     if (Boolean(cert) !== Boolean(key)) throw new Error("--tls-cert and --tls-key go together");
+    const allowRegistration = !values["no-registration"];
     const server = await serveVault({
       dataDir: values.data,
       port: Number(values.port),
       host: values.host,
-      allowRegistration: !values["no-registration"],
-      log: values.verbose ? (line) => console.log(line) : undefined,
+      allowRegistration,
+      version,
+      log: values.verbose ? (line) => io.out(line) : undefined,
       tls: cert && key ? { cert: readFileSync(cert), key: readFileSync(key) } : undefined,
     });
     const scheme = cert ? "https" : "http";
-    console.log(`vault listening on ${scheme}://${values.host}:${Number(values.port)} (data: ${values.data})`);
+    const url = `${scheme}://${values.host}:${Number(values.port)}`;
+    io.out(`vault listening on ${url} (data: ${values.data})`);
+    if (!values.quiet)
+      for (const line of startupInstructions({
+        url,
+        tls: Boolean(cert),
+        registration: allowRegistration,
+        port: Number(values.port),
+        dataDir: values.data,
+      }))
+        io.out(line);
     const stop = () => server.close(() => process.exit(0));
     process.on("SIGINT", stop);
     process.on("SIGTERM", stop);
@@ -75,20 +145,23 @@ async function main(): Promise<number> {
       password,
       kdf: values.kdf === "pbkdf2" ? { kdf: 0, kdfIterations: 600_000, kdfMemory: null, kdfParallelism: null } : DEFAULT_KDF,
     });
-    console.log(`account created for ${values.email} (Bitwarden apps and OPAQUE)\nOPAQUE server key to pin: ${serverKey}`);
+    io.out(`account created for ${values.email} (Bitwarden apps and OPAQUE)\nOPAQUE server key to pin: ${serverKey}`);
     return 0;
   }
 
-  console.error(usage);
+  io.err(usage);
   return 2;
 }
 
-main().then(
-  (code) => {
-    if (code >= 0) process.exit(code);
-  },
-  (error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
-    process.exit(1);
-  },
-);
+const isEntry = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isEntry)
+  main().then(
+    (code) => {
+      if (code >= 0) process.exit(code);
+    },
+    (error: unknown) => {
+      console.error(error instanceof Error ? error.message : error);
+      process.exit(1);
+    },
+  );

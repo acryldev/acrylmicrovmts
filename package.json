@@ -1,6 +1,6 @@
 {
   "name": "acrylmicrovmts",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "End-to-end encryption core for ACRYL microVMs: OPAQUE login, derivation traces, signed logs, encrypted relay, capability links, audit.",
   "license": "MIT",
   "author": "WebBoxes s.r.o.",
