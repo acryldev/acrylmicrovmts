@@ -139,6 +139,14 @@ read the key at use time. See [docs/agent-broker.md](https://github.com/acryldev
 `npm run demo:broker` shows the whole loop, including a hostile upstream that echoes the key back.
 
 
+## Your own vault server
+
+The vault is one package, `acrylmicrovmts`, and it runs on your own machine or server with no webboxes.ai
+account: clone the repository, build it, then `node dist/cli.js register` and `node dist/cli.js serve` behind
+TLS. The Bitwarden apps and CLI work with it as a self-hosted server, and our own client opens the same vault
+with OPAQUE. Install, certificates, data files, backups and what the operator can see are in
+[docs/vault-server.md](docs/vault-server.md).
+
 ## Documentation
 
 | Document | Answers |
