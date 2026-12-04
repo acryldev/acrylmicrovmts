@@ -29,8 +29,8 @@ export const AgentTokenSchema = z.object({
   agentId: z.string().min(1),
   vaultId: z.string().min(1),
   services: z.array(z.string().min(1)),
-  issuedAt: z.string().datetime(),
-  expiresAt: z.string().datetime(),
+  issuedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
   nonce: z.string(),
 });
 

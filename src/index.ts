@@ -1,5 +1,5 @@
 /**
- * @acrylmicrovmts/e2ee — public surface.
+ * acrylmicrovmts — public surface.
  *
  * Modules mirror `docs/architecture.md`:
  *

@@ -62,7 +62,7 @@ export const AuthorSchema = z.object({ publicKey: z.string(), signature: z.strin
 export const ChainEventShapeSchema = z.object({
   v: z.literal(1),
   authors: z.array(AuthorSchema).min(1),
-  transaction: z.record(z.unknown()),
+  transaction: z.record(z.string(), z.unknown()),
 });
 
 /** Build an event and sign it with one or more devices. */

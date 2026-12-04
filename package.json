@@ -1,10 +1,18 @@
 {
-  "name": "@acrylmicrovmts/e2ee",
+  "name": "acrylmicrovmts",
   "version": "0.1.0",
-  "private": true,
-  "type": "module",
   "description": "End-to-end encryption core for ACRYL microVMs: OPAQUE login, derivation traces, signed logs, encrypted relay, capability links, audit.",
   "license": "MIT",
+  "author": "WebBoxes s.r.o.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/acryldev/acrylmicrovmts.git"
+  },
+  "homepage": "https://acryl.dev/acrylmicrovmts",
+  "bugs": {
+    "url": "https://github.com/acryldev/acrylmicrovmts/issues"
+  },
+  "type": "module",
   "engines": {
     "node": ">=20"
   },
@@ -27,7 +35,7 @@
     "canonicalize": "^2.0.0",
     "libsodium-wrappers-sumo": "^0.8.4",
     "ws": "^8.23.1",
-    "zod": "^3.23.8"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
@@ -53,9 +61,9 @@
   },
   "files": [
     "dist",
-    "docs",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE.md"
   ],
   "sideEffects": false
 }

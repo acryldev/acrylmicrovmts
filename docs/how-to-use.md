@@ -15,8 +15,8 @@ npm run demo:vault     # a model key the operator cannot read
 npm run demo:microvm   # secrets in a box, snapshot lineage, agent audit log
 ```
 
-The core entry (`@acrylmicrovmts/e2ee`) has no Node-only imports and runs in a browser. The
-WebSocket transport lives in a second entry (`@acrylmicrovmts/e2ee/ws`) because it needs `ws` and
+The core entry (`acrylmicrovmts`) has no Node-only imports and runs in a browser. The
+WebSocket transport lives in a second entry (`acrylmicrovmts/ws`) because it needs `ws` and
 `node:http`.
 
 ## 1. An account
@@ -25,7 +25,7 @@ WebSocket transport lives in a second entry (`@acrylmicrovmts/e2ee/ws`) because 
 import {
   InMemoryControlPlane, createAccount, loginAccount,
   serverCreateSetup, serverGetPublicKey,
-} from "@acrylmicrovmts/e2ee";
+} from "acrylmicrovmts";
 
 const serverSetup = await serverCreateSetup();          // keep this in a KMS
 const pinnedServerKey = await serverGetPublicKey(serverSetup); // compile into the client
@@ -56,7 +56,7 @@ throws `E601`. Without it, a server that swapped its OPAQUE setup could capture 
 ```ts
 import {
   createWorkspaceChain, addInvitation, acceptInvitation, createMemberDevicesProof,
-} from "@acrylmicrovmts/e2ee";
+} from "acrylmicrovmts";
 
 const workspaceId = generateId();
 const aliceSigner = { publicKey: alice.signer.publicKey, privateKey: alice.signer.privateKey };
@@ -124,7 +124,7 @@ server.putMemberDevicesProof({
 Keys first: one workspace key per device, then a snapshot key derived from it.
 
 ```ts
-import { buildTrace, createAndEncryptWorkspaceKeyForDevice, deriveKeysFromKeyDerivationTrace } from "@acrylmicrovmts/e2ee";
+import { buildTrace, createAndEncryptWorkspaceKeyForDevice, deriveKeysFromKeyDerivationTrace } from "acrylmicrovmts";
 
 const workspaceKey = createAndEncryptWorkspaceKeyForDevice({
   workspaceId,
@@ -164,8 +164,8 @@ await aliceClient.append("Hello.\n");
 ## 4. The WebSocket transport
 
 ```ts
-import { startRelayServer } from "@acrylmicrovmts/e2ee/ws";   // node side
-import { WsRelayPort } from "@acrylmicrovmts/e2ee/ws";        // client side too
+import { startRelayServer } from "acrylmicrovmts/ws";   // node side
+import { WsRelayPort } from "acrylmicrovmts/ws";        // client side too
 
 const handle = await startRelayServer({ relay: serverRelay, port: 8787 });
 
@@ -184,7 +184,7 @@ carries the authorization string; the server decides.
 ## 5. A capability link
 
 ```ts
-import { createShareDevice, createShareSnapshotKeyBox, buildShareUrl } from "@acrylmicrovmts/e2ee";
+import { createShareDevice, createShareSnapshotKeyBox, buildShareUrl } from "acrylmicrovmts";
 
 const link = createShareDevice({ role: "VIEWER" });
 
@@ -269,7 +269,7 @@ write needs a new snapshot, and the old link's session is gone (`E801`).
 import {
   createAccount, loginAccount, createVaultMasterKey, deriveVaultKek, wrapMasterKey,
   unwrapMasterKey, encryptSecret, decryptSecret, createRecoveryKey, createRecoveryLockbox,
-} from "@acrylmicrovmts/e2ee";
+} from "acrylmicrovmts";
 
 const masterKey = createVaultMasterKey();
 const kek = deriveVaultKek(alice.exportKey);
@@ -295,7 +295,7 @@ recover the master key, so say so at signup.
 ## 7. The audit log
 
 ```ts
-import { appendAuditEvent, verifyAuditLog } from "@acrylmicrovmts/e2ee";
+import { appendAuditEvent, verifyAuditLog } from "acrylmicrovmts";
 
 const events = [];
 let previous;
@@ -319,7 +319,7 @@ The agent's environment gets a placeholder and a short-lived token; the broker d
 ```ts
 import {
   AgentBroker, VaultCredentialStore, mintAgentToken, encryptSecret, createVaultMasterKey,
-} from "@acrylmicrovmts/e2ee";
+} from "acrylmicrovmts";
 
 // 1. the tenant stores the key (ciphertext, as always)
 const masterKey = createVaultMasterKey();
@@ -388,7 +388,7 @@ put this behind an existing MITM proxy, and the limits you must not paper over.
 | let a visitor edit | role `EDITOR`; the relay allows `write-update` |
 | stop a visitor | `revokeShareLink` + `setShareDevices(…, [])` + rotation |
 | encrypt box snapshots | a trace step `{ context: "snapshot" }` per box, then AEAD with that key |
-| get a browser build | import `@acrylmicrovmts/e2ee` (no Node imports) |
+| get a browser build | import `acrylmicrovmts` (no Node imports) |
 | let an agent use a key without holding it | `AgentBroker` + a service rule + a scoped token |
 
 ## Gotchas that will bite you
