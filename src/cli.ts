@@ -11,7 +11,7 @@
  * or pass --tls-cert and --tls-key.
  */
 
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -170,7 +170,8 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = cons
   return 2;
 }
 
-const isEntry = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+// npm runs the CLI through a symlink (node_modules/.bin), so compare the real path, not the path it was started by
+const isEntry = process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
 
 if (isEntry)
   main().then(
