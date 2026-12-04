@@ -55,8 +55,12 @@ This is an engineering reading of the licences, not legal advice. Before a publi
 5. **P5: In a box.** The broker inside a webboxes.ai box with per-session unsealing, and the honest wording from the table above.
 6. **Later:** two-step login, emergency access, Send, mobile push (Bitwarden's mobile push goes through a relay at bitwarden.com, which needs an installation id; off by default), and G4.
 
+## Owner decisions 2026-12-04
+
+- **Where things run.** The vault runs as a webboxes.ai box and only ever holds ciphertext. The broker that hands credentials to a person's agents runs on their own device, where the full guarantee holds. The broker inside a box (P5) comes later, with the honest wording of the table above.
+- **Q2, answered: both, and fully independent.** webboxes.ai offers the vault as a service, and because the project is open source anyone can run the same vault on their own machine or server without webboxes.ai: one package, the same server, nothing that only works on webboxes.ai. "It is OSS, so it has to give benefit to all."
+- **Q1, answered: after P1-P3, sharing (P4) first, then two-step login, then mobile push.**
+
 ## Open questions for the owner
 
-- **Q1** Which Bitwarden features matter first after P1-P3: sharing (P4), two-step login, mobile push?
-- **Q2** Where does the hosted vault run: a webboxes.ai service, a Blend each user starts, or both?
 - **Q3** Pricing and limits, if any.
