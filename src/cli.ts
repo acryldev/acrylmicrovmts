@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
-import { DEFAULT_KDF, createAccountMaterial, serveVault } from "./vault/index.js";
+import { DEFAULT_KDF, createVaultAccount, serveVault } from "./vault/index.js";
 
 const usage = `usage:
   acrylmicrovmts serve --port 8087 --data ./vault-data [--host 127.0.0.1] [--tls-cert F --tls-key F] [--no-registration] [--verbose]
@@ -69,18 +69,13 @@ async function main(): Promise<number> {
     const password = await readPassword();
     if (password.length < 8) throw new Error("the master password needs at least 8 characters");
     if (values.kdf !== "argon2id" && values.kdf !== "pbkdf2") throw new Error("--kdf is argon2id or pbkdf2");
-    const account = await createAccountMaterial({
+    const { serverKey } = await createVaultAccount({
+      server: values.server,
       email: values.email,
       password,
       kdf: values.kdf === "pbkdf2" ? { kdf: 0, kdfIterations: 600_000, kdfMemory: null, kdfParallelism: null } : DEFAULT_KDF,
     });
-    const response = await fetch(new URL("/identity/accounts/register", values.server), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(account.registration),
-    });
-    if (!response.ok) throw new Error(`register failed: ${response.status} ${await response.text()}`);
-    console.log(`account created for ${values.email}`);
+    console.log(`account created for ${values.email} (Bitwarden apps and OPAQUE)\nOPAQUE server key to pin: ${serverKey}`);
     return 0;
   }
 

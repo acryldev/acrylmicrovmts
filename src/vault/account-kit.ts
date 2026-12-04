@@ -25,14 +25,14 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { argon2idAsync } from "@noble/hashes/argon2";
-import { expand } from "@noble/hashes/hkdf";
+import { expand, hkdf } from "@noble/hashes/hkdf";
 import { sha256 } from "@noble/hashes/sha256";
 
 import { DEFAULT_KDF, type KdfSettings } from "./store.js";
 
 export type { KdfSettings };
 
-const normalizeEmail = (email: string) => email.trim().toLowerCase();
+export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 export async function deriveMasterKey(password: string, email: string, kdf: KdfSettings): Promise<Buffer> {
   const salt = normalizeEmail(email);
@@ -83,6 +83,43 @@ export function decryptString(encString: string, key: StretchedKey): Buffer {
   return Buffer.concat([decipher.update(data), decipher.final()]);
 }
 
+/**
+ * The second wrapping of the user key (spec 001, P2): an EncString under a key
+ * derived from the OPAQUE export key, which only the client knows. HKDF-SHA256
+ * with a fixed label, 64 bytes split like a Bitwarden user key.
+ */
+export const opaqueWrappingKey = (exportKey: string): StretchedKey =>
+  splitUserKey(Buffer.from(hkdf(sha256, Buffer.from(exportKey, "base64url"), undefined, "acrylmicrovmts vault user key v1", 64)));
+
+export const wrapUserKeyWithExportKey = (userKey: Buffer, exportKey: string): string =>
+  encryptString(userKey, opaqueWrappingKey(exportKey));
+
+export const unwrapUserKeyWithExportKey = (opaqueKey: string, exportKey: string): Buffer =>
+  decryptString(opaqueKey, opaqueWrappingKey(exportKey));
+
+export interface MasterPasswordMaterial extends KdfSettings {
+  /** What the server verifies (a hash of it is stored). */
+  masterPasswordHash: string;
+  /** The user key as an EncString under the stretched master key. */
+  key: string;
+}
+
+/** Everything the Bitwarden side stores for one master password and one user key. */
+export async function masterPasswordMaterial(params: {
+  email: string;
+  password: string;
+  userKey: Buffer;
+  kdf?: KdfSettings;
+}): Promise<MasterPasswordMaterial> {
+  const kdf = params.kdf ?? DEFAULT_KDF;
+  const masterKey = await deriveMasterKey(params.password, params.email, kdf);
+  return {
+    masterPasswordHash: masterPasswordHash(masterKey, params.password),
+    key: encryptString(params.userKey, stretchMasterKey(masterKey)),
+    ...kdf,
+  };
+}
+
 export interface NewAccount {
   /** The body of POST /identity/accounts/register. */
   registration: Record<string, unknown>;
@@ -97,11 +134,9 @@ export async function createAccountMaterial(params: {
   name?: string;
   kdf?: KdfSettings;
 }): Promise<NewAccount> {
-  const kdf = params.kdf ?? DEFAULT_KDF;
-  const masterKey = await deriveMasterKey(params.password, params.email, kdf);
   const userKey = randomBytes(64);
+  const { masterPasswordHash: hash, key, ...kdf } = await masterPasswordMaterial({ ...params, userKey });
   const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-  const hash = masterPasswordHash(masterKey, params.password);
   return {
     masterPasswordHash: hash,
     userKey,
@@ -110,7 +145,7 @@ export async function createAccountMaterial(params: {
       email: normalizeEmail(params.email),
       masterPasswordHash: hash,
       masterPasswordHint: null,
-      key: encryptString(userKey, stretchMasterKey(masterKey)),
+      key,
       keys: {
         publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64"),
         encryptedPrivateKey: encryptString(privateKey.export({ type: "pkcs8", format: "der" }), splitUserKey(userKey)),

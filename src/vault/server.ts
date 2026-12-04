@@ -14,6 +14,7 @@ import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 
+import { serverCreateRegistrationResponse, serverFinishLogin, serverGetPublicKey, serverStartLogin } from "../opaque.js";
 import {
   checkVerifier,
   makeVerifier,
@@ -27,6 +28,7 @@ const REFRESH_TOKEN_SECONDS = 90 * 24 * 3600;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 10;
+const OPAQUE_ATTEMPT_MS = 60 * 1000;
 
 export interface VaultServerOptions {
   store: VaultStore;
@@ -91,6 +93,23 @@ export function createVaultServer(options: VaultServerOptions): Server {
   const now = options.now ?? (() => new Date());
   const allowRegistration = options.allowRegistration ?? true;
   const failures = new Map<string, { count: number; resetAt: number }>();
+  /** Single-use OPAQUE login states, by login id. They hold the pending session key, so they never leave memory. */
+  const opaqueAttempts = new Map<string, { email: string; state: string; expiresAt: number }>();
+
+  const assertNotLocked = (email: string) => {
+    const gate = failures.get(email);
+    if (gate && gate.resetAt > now().getTime() && gate.count >= LOGIN_MAX_FAILURES) {
+      throw new HttpError(429, "Too many failed attempts. Try again later.");
+    }
+  };
+  const recordFailure = (email: string) => {
+    const gate = failures.get(email);
+    const fresh = gate && gate.resetAt > now().getTime() ? gate : { count: 0, resetAt: now().getTime() + LOGIN_WINDOW_MS };
+    failures.set(email, { count: fresh.count + 1, resetAt: fresh.resetAt });
+    if (failures.size > 10_000) {
+      for (const [key, entry] of failures) if (entry.resetAt <= now().getTime()) failures.delete(key);
+    }
+  };
 
   // ---- tokens -------------------------------------------------------------------
 
@@ -377,6 +396,16 @@ export function createVaultServer(options: VaultServerOptions): Server {
     };
   }, false);
 
+  /** The optional OPAQUE half of an account: a registration record and the user key wrapped under its export key. */
+  const opaqueFromBody = (body: Json): { opaqueRecord?: string; opaqueKey?: string } => {
+    if (body.opaque === undefined) return {};
+    const opaque = isObject(body.opaque) ? body.opaque : {};
+    if (typeof opaque.registrationRecord !== "string" || opaque.registrationRecord.length > 4000 || !isEncString(opaque.key)) {
+      throw new HttpError(400, "opaque needs a registrationRecord and a key produced by the client.");
+    }
+    return { opaqueRecord: opaque.registrationRecord, opaqueKey: opaque.key };
+  };
+
   const register: Handler = async ({ body }) => {
     if (!allowRegistration) throw new HttpError(403, "Registration is disabled on this server.");
     const email = requireString(body, "email", 256).trim().toLowerCase();
@@ -387,8 +416,10 @@ export function createVaultServer(options: VaultServerOptions): Server {
       throw new HttpError(400, "key and keys must be produced by the client.");
     }
     const kdf = kdfFromBody(body);
+    const opaque = opaqueFromBody(body);
     const at = now().toISOString();
     const user: UserRecord = {
+      ...opaque,
       id: randomUUID(),
       email,
       name: typeof body.name === "string" ? body.name.slice(0, 256) : null,
@@ -409,6 +440,92 @@ export function createVaultServer(options: VaultServerOptions): Server {
   route("POST", "/identity/accounts/register", register, false);
   route("POST", "/api/accounts/register", register, false);
 
+  // ---- OPAQUE login for our own clients (spec 001, P2) --------------------------
+  // The server learns nothing about the password; the client ends with the export key
+  // that unwraps `opaqueKey`, and the same access tokens as the password grant.
+
+  const opaqueString = (body: Json, field: string) => requireString(body, field, 4000);
+
+  route("GET", "/identity/opaque/server-key", async () => ({ serverKey: await serverGetPublicKey(secrets.opaqueSetup) }), false);
+
+  // Stateless, so it needs no account and keeps nothing; `register` (above) is what stores a record.
+  route("POST", "/identity/opaque/register/start", async ({ body }) =>
+    serverCreateRegistrationResponse({
+      serverSetup: secrets.opaqueSetup,
+      userIdentifier: requireString(body, "email", 256).trim().toLowerCase(),
+      registrationRequest: opaqueString(body, "registrationRequest"),
+    }), false);
+
+  route("POST", "/identity/opaque/login/start", async ({ body }) => {
+    const email = requireString(body, "email", 256).trim().toLowerCase();
+    assertNotLocked(email);
+    // No account, or an account without OPAQUE, gets the same dummy answer as a wrong password would.
+    const started = await serverStartLogin({
+      serverSetup: secrets.opaqueSetup,
+      registrationRecord: store.getUserByEmail(email)?.opaqueRecord ?? null,
+      startLoginRequest: opaqueString(body, "startLoginRequest"),
+      userIdentifier: email,
+    });
+    const loginId = randomUUID();
+    const at = now().getTime();
+    for (const [id, attempt] of opaqueAttempts) if (attempt.expiresAt <= at) opaqueAttempts.delete(id);
+    opaqueAttempts.set(loginId, { email, state: started.serverLoginState, expiresAt: at + OPAQUE_ATTEMPT_MS });
+    return { loginId, loginResponse: started.loginResponse };
+  }, false);
+
+  route("POST", "/identity/opaque/login/finish", async ({ body }) => {
+    const loginId = requireString(body, "loginId", 100);
+    const attempt = opaqueAttempts.get(loginId);
+    opaqueAttempts.delete(loginId);
+    if (!attempt || attempt.expiresAt <= now().getTime()) throw tokenError("Login attempt expired. Try again.");
+    assertNotLocked(attempt.email);
+    const user = store.getUserByEmail(attempt.email);
+    try {
+      await serverFinishLogin({ serverLoginState: attempt.state, finishLoginRequest: opaqueString(body, "finishLoginRequest") });
+    } catch {
+      recordFailure(attempt.email);
+      throw tokenError("Username or password is incorrect. Try again.");
+    }
+    if (!user?.opaqueKey) throw tokenError("Username or password is incorrect. Try again.");
+    failures.delete(attempt.email);
+    const device = String(body.deviceIdentifier ?? "unknown").slice(0, 100);
+    return { ...issueTokens(user, device), OpaqueKey: user.opaqueKey };
+  }, false);
+
+  // Changing the master password is allowed from our client only: it re-wraps both
+  // the Bitwarden key and the OPAQUE key. The apps' own change routes are refused,
+  // because they would leave the OPAQUE login on the old password.
+  route("POST", "/api/accounts/opaque/password", async ({ user, body }) => {
+    if (!(await checkVerifier(secrets.pepper, String(body.currentMasterPasswordHash ?? ""), user.passwordVerifier))) {
+      throw new HttpError(400, "The current master password is incorrect.");
+    }
+    const kdf = kdfFromBody(body);
+    const opaque = opaqueFromBody(body);
+    const newHash = requireString(body, "newMasterPasswordHash", 1000);
+    if (!isEncString(body.key) || !opaque.opaqueRecord) throw new HttpError(400, "key and opaque must be produced by the client.");
+    const at = now().toISOString();
+    store.updateUser({
+      ...user,
+      ...kdf,
+      ...opaque,
+      key: body.key,
+      passwordVerifier: await makeVerifier(secrets.pepper, newHash),
+      securityStamp: randomUUID(),
+      revisionDate: at,
+    });
+    store.removeRefreshForUser(user.id);
+    return {};
+  });
+  const refuseChange: Handler = () => {
+    throw new HttpError(
+      400,
+      "Change the master password with the acrylmicrovmts client. Changing it from another app would leave the OPAQUE login on the old password.",
+    );
+  };
+  for (const path of ["/api/accounts/password", "/api/accounts/kdf", "/api/accounts/key", "/api/accounts/key-management/rotate-user-account-keys"]) {
+    route("POST", path, refuseChange);
+  }
+
   const tokenError = (message: string) =>
     new HttpError(400, message, {
       error: "invalid_grant",
@@ -421,17 +538,10 @@ export function createVaultServer(options: VaultServerOptions): Server {
     if (grant === "password") {
       const email = String(body.username ?? "").trim().toLowerCase();
       const hash = String(body.password ?? "");
-      const gate = failures.get(email);
-      if (gate && gate.resetAt > now().getTime() && gate.count >= LOGIN_MAX_FAILURES) {
-        throw new HttpError(429, "Too many failed attempts. Try again later.");
-      }
+      assertNotLocked(email);
       const user = store.getUserByEmail(email);
       if (!(await checkVerifier(secrets.pepper, hash, user?.passwordVerifier)) || !user) {
-        const fresh = gate && gate.resetAt > now().getTime() ? gate : { count: 0, resetAt: now().getTime() + LOGIN_WINDOW_MS };
-        failures.set(email, { count: fresh.count + 1, resetAt: fresh.resetAt });
-        if (failures.size > 10_000) {
-          for (const [key, entry] of failures) if (entry.resetAt <= now().getTime()) failures.delete(key);
-        }
+        recordFailure(email);
         throw tokenError("Username or password is incorrect. Try again.");
       }
       failures.delete(email);

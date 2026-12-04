@@ -26,9 +26,9 @@ const clock = { now: new Date("2026-12-04T10:00:00.000Z") };
 
 type Json = Record<string, any>;
 
-function start(options: { allowRegistration?: boolean } = {}) {
+async function start(options: { allowRegistration?: boolean } = {}) {
   const store = new MemoryVaultStore();
-  const server = createVaultServer({ store, secrets: newServerSecrets(), now: () => clock.now, ...options });
+  const server = createVaultServer({ store, secrets: await newServerSecrets(), now: () => clock.now, ...options });
   return new Promise<{ base: string; store: MemoryVaultStore; stop: () => Promise<void> }>((resolve) => {
     server.listen(0, "127.0.0.1", () => {
       const { port } = server.address() as AddressInfo;
@@ -416,7 +416,7 @@ describe("file store and serveVault", () => {
       expect(vault).not.toContain(login.json!.refresh_token);
       expect(statSync(join(dir, "secrets.json")).mode & 0o077).toBe(0);
       expect(statSync(join(dir, "vault.json")).mode & 0o077).toBe(0);
-      expect(loadServerSecrets(dir).pepper.length).toBe(32);
+      expect((await loadServerSecrets(dir)).pepper.length).toBe(32);
       expect(new FileVaultStore(dir).getUserByEmail("carol@example.com")).toBeTruthy();
     } finally {
       rmSync(dir, { recursive: true, force: true });

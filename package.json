@@ -29,7 +29,8 @@
     "build:demo": "npm run build && vite build demo --outDir ../dist-demo --emptyOutDir",
     "check": "npm run typecheck && npm run test && npm run build",
     "serve": "tsx src/cli.ts serve",
-    "proof:bw": "npm run build && node scripts/bw-cli-proof.mjs"
+    "proof:bw": "npm run build && node scripts/bw-cli-proof.mjs",
+    "proof:two-logins": "npm run build && node scripts/two-logins-proof.mjs"
   },
   "dependencies": {
     "@noble/hashes": "^1.8.0",
