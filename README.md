@@ -18,13 +18,13 @@ in an afternoon.
 
 </div>
 
-![The protocol control room: OPAQUE login, signed logs, four clients and a server that holds only ciphertext](docs/assets/screens/01-hero.png)
+![The protocol control room: OPAQUE login, signed logs, four clients and a server that holds only ciphertext](https://raw.githubusercontent.com/acryldev/acrylmicrovmts/main/docs/assets/screens/01-hero.png)
 
 <div align="center">
 
-<a href="docs/assets/video/how-it-works.mp4"><img src="docs/assets/video/how-it-works.jpg" alt="The 36-second explainer: a password becomes a key the server never sees, one wrapped key is derived into every other key, the relay verifies what it cannot read, a link is a key in the fragment, zero plaintext bytes" width="820"></a>
+<a href="https://raw.githubusercontent.com/acryldev/acrylmicrovmts/main/docs/assets/video/how-it-works.mp4"><img src="https://raw.githubusercontent.com/acryldev/acrylmicrovmts/main/docs/assets/video/how-it-works.jpg" alt="The 36-second explainer: a password becomes a key the server never sees, one wrapped key is derived into every other key, the relay verifies what it cannot read, a link is a key in the fragment, zero plaintext bytes" width="820"></a>
 
-**[▶ Watch the 36-second explainer](docs/assets/video/how-it-works.mp4)** · silent, loops · also live at **[acryl.dev/acrylmicrovmts](https://acryl.dev/acrylmicrovmts)**
+**[▶ Watch the 36-second explainer](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/assets/video/how-it-works.mp4)** · silent, loops · also live at **[acryl.dev/acrylmicrovmts](https://acryl.dev/acrylmicrovmts)**
 
 </div>
 
@@ -46,6 +46,14 @@ Four primitives that compose. Each can say "no" on its own.
 It is small on purpose: about 6,200 lines of TypeScript, no framework, five dependencies
 (`libsodium-wrappers-sumo`, `@serenity-kit/opaque`, `@noble/hashes`, `canonicalize`, `zod`).
 
+## Install
+
+```sh
+npm install acrylmicrovmts
+```
+
+The main entry is `acrylmicrovmts`; it has no Node-only imports and runs in a browser. The WebSocket relay lives in `acrylmicrovmts/ws`, which needs Node and `ws`.
+
 ## Quick start
 
 ```sh
@@ -63,7 +71,7 @@ npm run demo:broker   # a key an agent can use but cannot read
 
 ```ts
 import { InMemoryControlPlane, createAccount, loginAccount, serverCreateSetup, serverGetPublicKey }
-  from "@acrylmicrovmts/e2ee";
+  from "acrylmicrovmts";
 
 const serverSetup = await serverCreateSetup();                  // keep in a KMS
 const pinnedServerKey = await serverGetPublicKey(serverSetup);  // compile into the client
@@ -74,10 +82,13 @@ const alice = await createAccount({
   password: "correct horse battery staple", pinnedServerKey,
 });
 // alice.exportKey never left this process.
+
+const session = await loginAccount({ server, account: alice, pinnedServerKey });
+// A session, without the server ever seeing the password.
 ```
 
 The full tour, including documents, capability links and the vault, is in
-**[docs/how-to-use.md](docs/how-to-use.md)**.
+**[docs/how-to-use.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/how-to-use.md)**.
 
 ## How it works
 
@@ -91,11 +102,11 @@ relay: snapshot + clocked updates + proof chain + presence, all encrypted
 
 | Screenshot | What it shows |
 |---|---|
-| ![OPAQUE login](docs/assets/screens/02-opaque-login.png) | Two accounts after registration and login: `exportKey`, a 256-character record that is not a password hash, per-request session credentials. |
-| ![Signed logs](docs/assets/screens/03-signed-logs.png) | The workspace chain (create, invite, accept) and the member-devices proof that pins every log head at one clock. |
-| ![Encrypted relay](docs/assets/screens/04-encrypted-relay.png) | Two clients syncing through a relay that holds ciphertext, with presence on a separate channel. |
-| ![Capability link](docs/assets/screens/05-capability-link.png) | A link whose key lives in the URL fragment; the visitor reads, the server cannot open it. |
-| ![What the server holds](docs/assets/screens/06-server-view.png) | The operator's view: registration records, wrapped keys, snapshots, updates — and zero plaintext bytes. |
+| ![OPAQUE login](https://raw.githubusercontent.com/acryldev/acrylmicrovmts/main/docs/assets/screens/02-opaque-login.png) | Two accounts after registration and login: `exportKey`, a 256-character record that is not a password hash, per-request session credentials. |
+| ![Signed logs](https://raw.githubusercontent.com/acryldev/acrylmicrovmts/main/docs/assets/screens/03-signed-logs.png) | The workspace chain (create, invite, accept) and the member-devices proof that pins every log head at one clock. |
+| ![Encrypted relay](https://raw.githubusercontent.com/acryldev/acrylmicrovmts/main/docs/assets/screens/04-encrypted-relay.png) | Two clients syncing through a relay that holds ciphertext, with presence on a separate channel. |
+| ![Capability link](https://raw.githubusercontent.com/acryldev/acrylmicrovmts/main/docs/assets/screens/05-capability-link.png) | A link whose key lives in the URL fragment; the visitor reads, the server cannot open it. |
+| ![What the server holds](https://raw.githubusercontent.com/acryldev/acrylmicrovmts/main/docs/assets/screens/06-server-view.png) | The operator's view: registration records, wrapped keys, snapshots, updates — and zero plaintext bytes. |
 
 Those images are screenshots of the real demo (`npm run demo:web`), not mockups: the page runs the
 whole protocol in the browser, including the server.
@@ -122,7 +133,7 @@ nowhere else — not in the environment, not in a snapshot, not in the audit log
 **Guaranteed:** no credential in the agent's view; host, method and path enforced before the vault is
 opened; every decision signed and verifiable offline; echoed credentials stripped from responses.
 **Not guaranteed:** that an allowed endpoint cannot be abused, or that the broker's operator cannot
-read the key at use time. See [docs/agent-broker.md](docs/agent-broker.md) for the four grades of
+read the key at use time. See [docs/agent-broker.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/agent-broker.md) for the four grades of
 "cannot read" and which one this is.
 
 `npm run demo:broker` shows the whole loop, including a hostile upstream that echoes the key back.
@@ -132,16 +143,16 @@ read the key at use time. See [docs/agent-broker.md](docs/agent-broker.md) for t
 
 | Document | Answers |
 |---|---|
-| [how-to-use.md](docs/how-to-use.md) | install, the API tour, recipes, and the gotchas that will bite you |
-| [agent-broker.md](docs/agent-broker.md) | credentials an agent may use but cannot read: policy, tokens, wiring, limits |
-| [architecture.md](docs/architecture.md) | module map, boundaries, request flows, what is deliberately absent |
-| [protocol.md](docs/protocol.md) | normative: byte layouts, AAD construction, signature domains, clocks, error registry |
-| [key-hierarchy.md](docs/key-hierarchy.md) | every key, who can derive it, how rotation works |
-| [threat-model.md](docs/threat-model.md) | four trust tiers and what each one may claim |
-| [decisions.md](docs/decisions.md) | 13 ADRs, including where this deliberately differs from prior art |
-| [microvms.md](docs/microvms.md) | wiring it into a box: proxy vs attested secrets, snapshots, audit |
-| [testing.md](docs/testing.md) | what is tested, what is not, the gate before production |
-| [provenance.md](docs/provenance.md) | what inspired the design and what was not copied |
+| [how-to-use.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/how-to-use.md) | install, the API tour, recipes, and the gotchas that will bite you |
+| [agent-broker.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/agent-broker.md) | credentials an agent may use but cannot read: policy, tokens, wiring, limits |
+| [architecture.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/architecture.md) | module map, boundaries, request flows, what is deliberately absent |
+| [protocol.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/protocol.md) | normative: byte layouts, AAD construction, signature domains, clocks, error registry |
+| [key-hierarchy.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/key-hierarchy.md) | every key, who can derive it, how rotation works |
+| [threat-model.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/threat-model.md) | four trust tiers and what each one may claim |
+| [decisions.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/decisions.md) | 13 ADRs, including where this deliberately differs from prior art |
+| [microvms.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/microvms.md) | wiring it into a box: proxy vs attested secrets, snapshots, audit |
+| [testing.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/testing.md) | what is tested, what is not, the gate before production |
+| [provenance.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/provenance.md) | what inspired the design and what was not copied |
 
 ## Explainer
 
@@ -173,20 +184,20 @@ npm run check   # typecheck + 121 tests + build
 | `broker` | 15 | token signature/expiry/scope, injection, redaction, host/method/path denial, audit without secrets |
 
 The adversarial cases are the interesting ones: relay re-entrancy, aliased clock tables, clock
-accounting, swapped ciphertexts, cross-document replay. [docs/testing.md](docs/testing.md) explains
+accounting, swapped ciphertexts, cross-document replay. [docs/testing.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/testing.md) explains
 each and lists what is still missing (golden vectors, property tests, an external review).
 
 ## Status
 
 Prototype. **No external audit.** The protocol is stable enough to build on and small enough to
 review in an afternoon; it is not something to put in front of a paying tenant without the review
-gate in [docs/testing.md](docs/testing.md).
+gate in [docs/testing.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/testing.md).
 
 - Protects you against a stolen database and a curious operator (tiers A and B).
 - Does **not** protect against an operator that serves modified client code, or against secrets in
-  a running VM's memory. [docs/threat-model.md](docs/threat-model.md) is explicit about this.
+  a running VM's memory. [docs/threat-model.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/threat-model.md) is explicit about this.
 - The relay is in memory; a production deployment swaps the `Map` for Postgres and keeps the file
   shape.
 
 MIT licensed. Copyright 2026 ACRYL.dev. Provenance and attributions in
-[NOTICE.md](NOTICE.md) and [docs/provenance.md](docs/provenance.md).
+[NOTICE.md](NOTICE.md) and [docs/provenance.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/provenance.md).
