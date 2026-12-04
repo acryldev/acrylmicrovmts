@@ -758,7 +758,8 @@ pre { background: rgba(127,127,160,.12); padding: .7rem .8rem; border-radius: 8p
       const url = new URL(req.url ?? "/", "http://vault.local");
       const path = url.pathname.replace(/\/+$/, "").toLowerCase() || "/";
       if (req.method === "GET" && (path === "/" || path === "/index.html")) {
-        const host = req.headers.host ?? "127.0.0.1:8087";
+        // the Host header is client input: keep only host[:port] characters, so nothing can be injected into the page
+        const host = /^[A-Za-z0-9.\-:\[\]]{1,255}$/.test(req.headers.host ?? "") ? req.headers.host! : "127.0.0.1:8087";
         sendHtml(res, rootPage(`${options.tls ? "https" : "http"}://${host}`));
         options.log?.(`GET ${path} 200`);
         return;

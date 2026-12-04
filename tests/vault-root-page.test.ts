@@ -53,6 +53,23 @@ describe("the page at /", () => {
     }
   });
 
+  it("does not put a forged Host header into the page", async () => {
+    const { request } = await import("node:http");
+    const port = new URL(running.base).port;
+    const html = await new Promise<string>((resolve, reject) => {
+      const req = request({ host: "127.0.0.1", port, path: "/", headers: { host: '"><form action=//evil>x' } }, (res) => {
+        let body = "";
+        res.on("data", (c) => (body += c));
+        res.on("end", () => resolve(body));
+      });
+      req.on("error", reject);
+      req.end();
+    });
+    expect(html).not.toContain("<form");
+    expect(html).not.toContain("evil");
+    expect(html).toContain("127.0.0.1:8087");
+  });
+
   it("leaves the JSON API alone", async () => {
     const response = await fetch(`${running.base}/alive`);
     expect(response.headers.get("content-type")).toContain("application/json");
