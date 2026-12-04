@@ -10,12 +10,25 @@ function collect() {
 
 describe("the command line", () => {
   it("prints usage and exits 0 for --help and for -h", async () => {
-    for (const flag of ["--help", "-h"]) {
+    for (const flag of ["--help", "-h", "help"]) {
       const { out, err, io } = collect();
       expect(await main([flag], io)).toBe(0);
       expect(out.join("\n")).toBe(usage);
       expect(err).toHaveLength(0);
     }
+  });
+
+  it("prints the version and exits 0 for --version, -v and version", async () => {
+    const { version } = (await import("../package.json", { with: { type: "json" } })).default as { version: string };
+    for (const flag of ["--version", "-v", "version"]) {
+      const { out, io } = collect();
+      expect(await main([flag], io)).toBe(0);
+      expect(out).toEqual([version]);
+    }
+  });
+
+  it("lists every command in the help", () => {
+    for (const command of ["serve", "register", "help", "version"]) expect(usage).toMatch(new RegExp(`^  ${command} `, "m"));
   });
 
   it("still exits 2 and prints usage to stderr with no command", async () => {

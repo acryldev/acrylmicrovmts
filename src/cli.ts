@@ -21,9 +21,22 @@ import { DEFAULT_KDF, createVaultAccount, serveVault } from "./vault/index.js";
 const require = createRequire(import.meta.url);
 const { version } = require("../package.json") as { version: string };
 
-export const usage = `usage:
-  acrylmicrovmts serve --port 8087 --data ./vault-data [--host 127.0.0.1] [--tls-cert F --tls-key F] [--no-registration] [--verbose] [--quiet]
-  acrylmicrovmts register --server URL --email ADDRESS [--kdf argon2id|pbkdf2]   (password: $ACRYLMICROVMTS_PASSWORD or first line of stdin)`;
+export const usage = `acrylmicrovmts ${version} - a vault server that works with the Bitwarden apps (stores only encrypted data)
+
+usage: acrylmicrovmts <command> [options]
+
+commands:
+  serve       run the vault server
+                --port 8087  --data ./vault-data  [--host 127.0.0.1]
+                [--tls-cert FILE --tls-key FILE]  (the Bitwarden apps need https)
+                [--no-registration]  [--verbose]  [--quiet]
+  register    create an account on a running server
+                --server URL  --email ADDRESS  [--kdf argon2id|pbkdf2]
+                (password: $ACRYLMICROVMTS_PASSWORD or the first line of stdin)
+  help        show this help (also --help, -h)
+  version     print the version (also --version, -v)
+
+guide: https://github.com/acryldev/acrylmicrovmts/blob/main/docs/vault-server.md`;
 
 export interface Io {
   out: (line: string) => void;
@@ -79,8 +92,12 @@ async function readPassword(): Promise<string> {
 
 /** Runs one command line. Returns the exit code; `serve` returns -1 while the server runs. */
 export async function main(argv: string[] = process.argv.slice(2), io: Io = consoleIo): Promise<number> {
-  if (argv.includes("--help") || argv.includes("-h")) {
+  if (argv.includes("--help") || argv.includes("-h") || argv[0] === "help") {
     io.out(usage);
+    return 0;
+  }
+  if (argv.includes("--version") || argv.includes("-v") || argv[0] === "version") {
+    io.out(version);
     return 0;
   }
 
