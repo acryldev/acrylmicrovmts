@@ -10,6 +10,7 @@ import { loadServerSecrets } from "./secrets.js";
 import { FileVaultStore } from "./store.js";
 
 export * from "./account-kit.js";
+export * from "./client.js";
 export * from "./secrets.js";
 export * from "./server.js";
 export * from "./store.js";
@@ -24,7 +25,7 @@ export interface ServeOptions extends Partial<Pick<VaultServerOptions, "allowReg
 export async function serveVault(options: ServeOptions): Promise<Server> {
   const server = createVaultServer({
     store: new FileVaultStore(options.dataDir),
-    secrets: loadServerSecrets(options.dataDir),
+    secrets: await loadServerSecrets(options.dataDir),
     allowRegistration: options.allowRegistration,
     tls: options.tls,
     log: options.log,

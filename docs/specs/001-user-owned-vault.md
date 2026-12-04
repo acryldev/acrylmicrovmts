@@ -65,6 +65,8 @@ This is an engineering reading of the licences, not legal advice. Before a publi
 
 - **P1 core: done on branch `vault-p1`.** The official CLI drives it end to end (`scripts/bw-cli-proof.mjs`); see `docs/vault-server.md`. Still open from the P1 criterion: the browser extension and the desktop app (not run yet), and the web-vault registration flow (`register/send-verification-email`, `register/finish`), which the apps may use instead of the legacy register route.
 
+- **P2 two logins, one vault: done on branch `vault-p2`.** `createVaultAccount` / `loginVault` (`src/vault/client.ts`), OPAQUE endpoints and `opaqueKey` on the server, master password change from our client only. Proof: `scripts/two-logins-proof.mjs`; see `docs/vault-server.md`.
+
 ## Open questions for the owner
 
 - **Q3** Pricing and limits, if any.

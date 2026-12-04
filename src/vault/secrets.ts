@@ -4,11 +4,14 @@
  * - `pepper` is mixed into the stored verifier of the client's master password
  *   hash, so a stolen vault.json alone does not allow offline guessing.
  * - `tokenKey` signs the short-lived access tokens (HS256).
+ * - `opaqueSetup` is the OPAQUE server setup (its static key pair and OPRF seed) for
+ *   the logins of our own clients; losing it locks those logins out, so back it up.
  *
  * `loadServerSecrets(dir)` keeps them in `secrets.json` (mode 0600) in the data
  * directory; a host that has a better place (a KMS, an env var) passes its own.
  */
 
+import { serverCreateSetup } from "../opaque.js";
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,23 +19,37 @@ import { join } from "node:path";
 export interface ServerSecrets {
   pepper: Buffer;
   tokenKey: Buffer;
+  opaqueSetup: string;
 }
 
-export function newServerSecrets(): ServerSecrets {
-  return { pepper: randomBytes(32), tokenKey: randomBytes(32) };
+export async function newServerSecrets(): Promise<ServerSecrets> {
+  return { pepper: randomBytes(32), tokenKey: randomBytes(32), opaqueSetup: await serverCreateSetup() };
 }
 
-export function loadServerSecrets(dataDir: string): ServerSecrets {
+interface SecretsFile {
+  pepper: string;
+  tokenKey: string;
+  opaqueSetup?: string;
+}
+
+/** A `secrets.json` written by phase P1 has no `opaqueSetup`; it is added in place. */
+export async function loadServerSecrets(dataDir: string): Promise<ServerSecrets> {
   const file = join(dataDir, "secrets.json");
-  if (existsSync(file)) {
-    const raw = JSON.parse(readFileSync(file, "utf8")) as { pepper: string; tokenKey: string };
-    return { pepper: Buffer.from(raw.pepper, "base64"), tokenKey: Buffer.from(raw.tokenKey, "base64") };
+  const raw = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as SecretsFile) : undefined;
+  if (raw?.opaqueSetup) {
+    return { pepper: Buffer.from(raw.pepper, "base64"), tokenKey: Buffer.from(raw.tokenKey, "base64"), opaqueSetup: raw.opaqueSetup };
   }
-  const secrets = newServerSecrets();
+  const secrets = raw
+    ? { pepper: Buffer.from(raw.pepper, "base64"), tokenKey: Buffer.from(raw.tokenKey, "base64"), opaqueSetup: await serverCreateSetup() }
+    : await newServerSecrets();
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   writeFileSync(
     file,
-    JSON.stringify({ pepper: secrets.pepper.toString("base64"), tokenKey: secrets.tokenKey.toString("base64") }),
+    JSON.stringify({
+      pepper: secrets.pepper.toString("base64"),
+      tokenKey: secrets.tokenKey.toString("base64"),
+      opaqueSetup: secrets.opaqueSetup,
+    } satisfies SecretsFile),
     { mode: 0o600 },
   );
   return secrets;

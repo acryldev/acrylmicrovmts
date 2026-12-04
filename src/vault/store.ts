@@ -38,6 +38,10 @@ export interface UserRecord extends KdfSettings {
   masterPasswordHint: string | null;
   /** The user key, as an EncString under the stretched master key. */
   key: string;
+  /** OPAQUE registration record (RFC 9807): lets our own clients log in without the server learning the password. */
+  opaqueRecord?: string;
+  /** The same user key, as an EncString under a key derived from the OPAQUE export key. */
+  opaqueKey?: string;
   publicKey: string;
   /** The RSA private key, as an EncString under the user key. */
   encryptedPrivateKey: string;
