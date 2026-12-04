@@ -12,13 +12,12 @@ it).
 ### Install
 
 ```sh
-git clone https://github.com/acryldev/acrylmicrovmts
-cd acrylmicrovmts && npm ci && npm run build
-node dist/cli.js --help
+npx acrylmicrovmts --help          # or: npm install -g acrylmicrovmts
 ```
 
-The published `acrylmicrovmts` 0.1.0 predates the vault server, so the vault is installed from the repository
-today; the two commands below are `node dist/cli.js ...`.
+The vault server is in the package from 0.2.0. To run from source instead: `git clone
+https://github.com/acryldev/acrylmicrovmts && cd acrylmicrovmts && npm ci && npm run build`, then `node dist/cli.js`
+in place of `acrylmicrovmts` below.
 
 ### A certificate the apps accept
 
@@ -50,10 +49,10 @@ and do not use it for a server others reach: there, use a certificate from a rea
 ### Create the account, start the server
 
 ```sh
-node dist/cli.js serve --port 8087 --data ./vault-data --tls-cert vault-cert.pem --tls-key vault-key.pem --verbose
+acrylmicrovmts serve --port 8087 --data ./vault-data --tls-cert vault-cert.pem --tls-key vault-key.pem --verbose
 
 # in a second terminal, while the server runs:
-ACRYLMICROVMTS_PASSWORD='a long passphrase' node dist/cli.js register --server https://localhost:8087 --email you@example.com
+ACRYLMICROVMTS_PASSWORD='a long passphrase' acrylmicrovmts register --server https://localhost:8087 --email you@example.com
 ```
 
 `register` takes the master password from `ACRYLMICROVMTS_PASSWORD` or the first line of its stdin, never from
