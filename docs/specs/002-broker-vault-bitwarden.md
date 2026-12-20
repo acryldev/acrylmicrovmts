@@ -166,3 +166,52 @@ and nothing touches the owner's real `~/.acryl`.
   plus the real Coolify GET and refused PATCH through the broker, and offline audit verification.
 - One-page agent how-to in `docs/` describing the broker URL, token, placeholders, the Coolify read
   call and the refused write call.
+
+## Slice 2 ledger: live on z370n (2026-12-20)
+
+### Live
+
+- **Services:** `acrylmicrovmts-vault.service` and `acrylmicrovmts-broker.service` are enabled
+  systemd user units on z370n, running as the z370n user with `Restart=on-failure`, `RestartSec=3`
+  and `UMask=0077`. The vault listens on `127.0.0.1:18443` with TLS and `--no-registration`; the
+  broker listens on `127.0.0.1:14322`. Both were killed with SIGKILL and restarted automatically.
+  Code is deployed at `/home/z370n/.local/opt/acrylmicrovmts` (built from main `8631cb7`); state is
+  `/home/z370n/.local/share/acrylmicrovmts-broker` (0700, files 0600).
+- **Owner access over Tailscale:** `https://z370n.tailca6d47.ts.net:8443` proxies to
+  `https+insecure://localhost:18443` through `tailscale serve --bg --https=8443`, configured once
+  by the owner; no operator grant and no funnel. The certificate is Let's Encrypt for
+  `z370n.tailca6d47.ts.net`, valid to 2027-03-20. From the Mac over the tailnet, `/api/alive`
+  returns HTTP 200 with TLS verify code 0; LAN `192.168.178.33:8443` and public
+  `213.47.80.26:8443` refuse connections, public DNS has no record, and the only 8443 listener is
+  on the tailscale interface. `bw` CLI 2026.11.2 over this URL passed config, login, sync and
+  logout in a throwaway data directory and synced 32 items. The browser extension and desktop app
+  have not been driven against it yet.
+- **Vault items:** 32 total (the existing `coolify-api-token` plus 31 imported items). Scopes:
+  `coolify/z370n` 1, `llmproviders/deepseek` 2, `gitlab` 2, `github` 1, `supabase` 1,
+  `supabase-multitenancy` 8, `supabase-multitenant` 7, `resend` 4, `telegram` 6. Sources are
+  `~/.secure-upload/{llmproviders/deepseek,gitlab,github,supabase*,resend,telegram}`; the original
+  files remain in place as fallback. Every item has `broker_scope`; 7 same-scope duplicate values
+  are noted as aliases on the retained item. Broker store resolution was verified for several
+  imported items and wrong-scope lookup is refused with `E906`. The owner master password stays in
+  a 0600 file on z370n and is never read by the broker.
+- **Broker-scoped worker call:** agent `all0e/topbar-timing` received a short-lived token scoped
+  to `coolify-read` and read `GET /api/v1/applications/p8kw48ksccos00k8w0ck80o4/envs` through
+  `POST /v1/call` (HTTP 200, 58 env entries, placeholder replaced, no authorization header
+  returned). The worker mapped `SB_URL=NEXT_PUBLIC_SUPABASE_URL` and
+  `SB_ANON=NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY` and ran `topbar-timing.mjs` with exit 0.
+  The offline audit chain verifies with 4 events (2 from slice 1 and 2 worker calls).
+
+### Next
+
+- Run the Bitwarden browser extension and desktop app against the tailnet URL and confirm login,
+  sync and item editing there; the CLI and TLS path are verified, the graphical clients are not.
+- Add broker policy service rules for the imported scopes only when a worker needs one;
+  `policy.json` still has only `coolify-read`. Consider a narrower per-application Coolify read
+  scope; it needs service selection to handle more than one rule on the same host (currently the
+  first host match wins).
+- Back up vault and broker state and copy the audit log off-host if it must resist the host
+  operator; a user-key rotation must re-wrap `brokerKey`, and P4 organizations/collections could
+  narrow the broker to one collection later.
+- Keep master password changes in our client; Bitwarden apps still cannot change it here. The
+  server still does not implement organizations, attachments, two-step login, Send, emergency
+  access or the web vault.
