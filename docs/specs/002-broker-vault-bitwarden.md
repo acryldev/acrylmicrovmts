@@ -215,3 +215,104 @@ and nothing touches the owner's real `~/.acryl`.
 - Keep master password changes in our client; Bitwarden apps still cannot change it here. The
   server still does not implement organizations, attachments, two-step login, Send, emergency
   access or the web vault.
+
+## Slice 3 design: the product web client, one-command install and agent MCP (2026-12-20)
+
+Owner direction: a person who never read docs succeeds. The URL is the product, not an operator
+page; a fresh server offers "Create your vault"; existing accounts offer a one-time-code
+"Set your master password" flow; the web client is zero-knowledge and Bitwarden-compatible; agents
+get a real management page and an MCP server; install and uninstall are one command each.
+
+### Web client at the vault URL
+
+- The vault server serves a small static SPA at `/` (built from `web/` into `dist/web` and included
+  in the npm package). It has no operator text, no server flags and no prototype footer. The first
+  screen is sign in; on a fresh server it is "Create your vault" with a one-time setup code; on a
+  migrated legacy account it is "Set your master password" with the same code.
+- **Zero-knowledge crypto in the browser:** Bitwarden's formats are implemented in `web/src/crypto.ts`
+  using WebCrypto and `@noble/hashes`: PBKDF2-SHA256 and Argon2id master keys, HKDF-Expand
+  `enc`/`mac` stretched keys, type-2 EncStrings (AES-256-CBC + HMAC-SHA256), RSA-2048 account and
+  broker keys, and OPAQUE via `@serenity-kit/opaque` for new accounts and password changes. Items
+  and folders are decrypted and encrypted only in the tab. The server receives ciphertext, wrapped
+  keys and the Bitwarden authentication hash, never the master password or plaintext items.
+- **Screens:** Items (search, list, add/edit/delete, copy username/password/website, folders,
+  broker scope), Agents (connected agents with scopes in plain words, last use, revoke; pending
+  access requests with approve/deny; "Connect an agent" two-click flow that returns a scoped token
+  once and a copyable one-line agent command; agent how-to), Activity (signed audit log as
+  readable rows, for example "agent all0e/topbar-timing read Coolify" with time and details, plus
+  chain verification status), Settings (change master password, "Use with Bitwarden" with server
+  URL, copy button and three illustrated steps, encrypted backup download and decrypted item export
+  as JSON/CSV). Desktop 1440 and phone 390 layouts, light and dark themes.
+- **Master password change:** re-wraps the existing user key under the new master password and
+  updates both the Bitwarden key and OPAQUE registration; items stay intact (Bitwarden's own
+  password-change semantics) and Bitwarden apps log in with the new password. The web client signs
+  out for a fresh sign-in. The existing current-password check is enforced by the server.
+- **Setup and claim state:** `<vault-data>/setup.json` (0600) holds either `create` (fresh server)
+  or `claim` (existing account) with a SHA-256 hash of a one-time high-entropy setup code, and for
+  `claim` the existing user key wrapped under a key derived from the setup code (using the
+  existing `brokerKey` envelope to recover the user key during migration, never the old master
+  password). Routes: `GET /api/setup` (state only), `POST /api/setup/create`,
+  `POST /api/setup/claim/start`, `POST /api/setup/claim`. A successful claim rotates the security
+  stamp, invalidates the code, deletes any configured legacy master-password file, and leaves the
+  32 existing items and broker enrollment unchanged. A fresh create accepts the browser-generated
+  account material, wraps the new user key for the broker public key, and stores the account.
+  Registration stays closed outside setup.
+- **Web admin API (same-origin, vault Bearer token):** `GET/POST /api/admin/agents`,
+  `POST /api/admin/agents/:id/revoke`, `POST /api/admin/requests/:id/approve|deny`,
+  `GET /api/admin/activity`, `GET /api/admin/backup`. Admin endpoints read/write broker state under
+  the configured broker state directory; the vault server and broker run as the same z370n user.
+  The encrypted backup bundle contains the vault and broker state files (ciphertext plus keys and
+  audit) and no plaintext items; item export is built and downloaded in the browser only.
+
+### Agents, requests and MCP
+
+- Broker state gains `agents.json` (0600, written by the vault server admin API, read fresh by the
+  broker on every request): agent id, vault id, allowed service ids, SHA-256 of the issued token,
+  createdAt, expiresAt (30 days for UI-created agents), revokedAt. Broker token verification keeps
+  the signed-token checks; for a registered agent it also requires the token hash to match, the
+  agent not revoked, and uses the record's service list as the effective scopes, so revoking or
+  approving a service takes effect on the next call without restart. Unknown/legacy CLI tokens
+  keep the existing stateless behavior.
+- `POST /v1/request` (agent Bearer token) records a pending request file under
+  `<broker-state>/requests/` and appends a signed `access.requested` audit event. Pending requests
+  appear on Agents; approve adds the service to the agent record, deny marks it denied. The broker
+  exposes `GET /v1/services` with the agent's effective services and plain-language descriptions.
+  Existing `POST /v1/call` is unchanged.
+- **MCP server:** `acrylmicrovmts mcp` is a stdio JSON-RPC MCP server using
+  `ACRYL_BROKER_URL` (default `http://127.0.0.1:14322`) and `ACRYL_AGENT_TOKEN`. Tools:
+  `list_services` (id, plain description, base URL, allowed methods/paths/placeholder),
+  `call_service` (serviceId, path, method/headers/body; calls the broker `/v1/call`), and
+  `request_access` (serviceId, reason; calls `/v1/request`). The Connect-agent result shows one
+  line containing the broker URL, token and `npx acrylmicrovmts mcp`. The Agents page links to the
+  broker how-to (MCP command, curl call shape, placeholder rule, refusal example).
+
+### One-command install and uninstall
+
+- `npx acrylmicrovmts up [--home DIR] [--instance NAME] [--policy FILE] [--vault-port N]
+  [--broker-port N]` installs the two user services (systemd --user on Linux; launchd user agents
+  on macOS), creates vault and broker state under the home (default `~/.local/share/acrylmicrovmts`,
+  layout `<home>/vault` and `<home>/broker`), picks free loopback ports, sets TLS (Tailscale cert
+  plus `tailscale serve` when available and allowed, otherwise a generated local HTTPS cert for
+  localhost/127.0.0.1), writes `config.json`, and prints the URL and one-time setup code. A fresh
+  home starts in `create` setup mode; an existing vault with a broker-enrolled account starts in
+  `claim` setup mode. `--policy` copies a broker policy for fresh installs; without it the policy
+  has no service rules.
+- `npx acrylmicrovmts uninstall [--home DIR] [--instance NAME] [--keep-data]` stops and removes
+  the installed user services and, unless `--keep-data`, removes the home state. `--instance`
+  namespaces unit names so proofs can run beside the live z370n services.
+- **Existing z370n migration (only after report and go-ahead):** adopt
+  `/home/z370n/.local/share/acrylmicrovmts-broker` as `--home`, keep ports 18443/14322 and the
+  owner-run Tailscale serve URL `https://z370n.tailca6d47.ts.net:8443`, generate a `claim` setup
+  code using the broker key, hand it to the owner, and let the server delete
+  `/home/z370n/.secure-upload/acryl-broker/vault-master-password` when the claim succeeds.
+
+### Docs, screenshots and proof
+
+- Short user guide `docs/user-guide.md` and README/docs links, with real screenshots under
+  `docs/assets/vault/` covering every screen at desktop 1440 and phone 390, light and dark.
+- Proof on z370n in a fresh throwaway home with an isolated service instance and free ports:
+  install with the packed package via `npx`, Playwright walk from "Create your vault" through the
+  first saved item, `bw` CLI sync seeing that item, Connect an agent and one agent call through the
+  broker/MCP, timing each phase; screenshots of every screen; uninstall cleans the throwaway
+  services. The live z370n vault, its 32 items and its current services stay untouched until the
+  report is accepted.
