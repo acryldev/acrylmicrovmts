@@ -4,6 +4,10 @@ A password server that the Bitwarden apps work with ("self-hosted, server URL").
 It runs on your own machine or server with no account anywhere, or as a box on webboxes.ai: the same package
 either way. The published package is `acrylmicrovmts` (MIT).
 
+For the product workflow, including the web client, the one-command installer and the agent MCP
+server, start with the [user guide](user-guide.md) and run `npx acrylmicrovmts up`. The pages below
+describe the server routes and files in detail.
+
 ## Run it yourself
 
 Nothing here needs webboxes.ai (owner decision 2026-12-04: one package, the same server, and anyone can run

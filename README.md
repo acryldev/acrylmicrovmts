@@ -142,16 +142,30 @@ read the key at use time. See [docs/agent-broker.md](https://github.com/acryldev
 ## Your own vault server
 
 The vault is one package, `acrylmicrovmts`, and it runs on your own machine or server with no webboxes.ai
-account: clone the repository, build it, then `node dist/cli.js register` and `node dist/cli.js serve` behind
-TLS. The Bitwarden apps and CLI work with it as a self-hosted server, and our own client opens the same vault
-with OPAQUE. Install, certificates, data files, backups and what the operator can see are in
-[docs/vault-server.md](docs/vault-server.md).
+account:
+
+```sh
+npx acrylmicrovmts up
+```
+
+The command installs and starts the vault and broker user services, picks loopback ports, sets
+up TLS (Tailscale certificate/serve when available, otherwise a local HTTPS certificate), and
+prints the URL and a one-time setup code. Open the URL, create your vault (or set a new master
+password on a migrated account), and manage items, agents, activity and backups from the web
+client. Standard Bitwarden clients use the same server URL and see the same encrypted items.
+Agents get a scoped token and a stdio MCP server (`npx acrylmicrovmts mcp`), and never hold a
+raw credential. Remove everything with `npx acrylmicrovmts uninstall`.
+
+The [user guide](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/user-guide.md) walks
+through every screen with screenshots. Install, certificates, data files, backups and what the
+operator can see are in [docs/vault-server.md](docs/vault-server.md).
 
 ## Documentation
 
 | Document | Answers |
 |---|---|
 | [how-to-use.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/how-to-use.md) | install, the API tour, recipes, and the gotchas that will bite you |
+| [user-guide.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/user-guide.md) | one-command install, the web client screens, agents, Bitwarden steps and backups, with real screenshots |
 | [vault-server.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/vault-server.md) | the Bitwarden-compatible vault server: run it yourself, endpoints, what it can see |
 | [agent-broker.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/agent-broker.md) | credentials an agent may use but cannot read: policy, tokens, wiring, limits |
 | [architecture.md](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/architecture.md) | module map, boundaries, request flows, what is deliberately absent |

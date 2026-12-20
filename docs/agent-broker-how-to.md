@@ -1,9 +1,32 @@
 # Agent how-to: calling Coolify through the credential broker
 
 The broker lets an agent make one allowed HTTP call without ever holding the
-Coolify token. You need a short-lived agent token from the orchestrator and the
-broker's loopback address. The token is not the Coolify credential; never paste
-the Coolify token into a command, a file or a message.
+Coolify token. You need an agent token and the broker's loopback address. The
+token is not the Coolify credential; never paste the credential into a command,
+a file or a message.
+
+## Easiest path: the Agents page and MCP
+
+In the vault web client open **Agents**, select **Connect an agent**, name it and
+tick its scopes, then copy the one-line command (shown once). It sets the broker
+URL and token and starts the MCP server:
+
+```sh
+ACRYL_BROKER_URL='http://127.0.0.1:14322' ACRYL_AGENT_TOKEN='<agent token>' npx acrylmicrovmts mcp
+```
+
+The MCP server offers:
+
+- `list_services`: the agent's allowed services, with plain descriptions, base
+  URLs, allowed methods and paths.
+- `call_service`: `serviceId`, `path`, and optional `method`, `headers`, `body`.
+  The broker injects the real credential and returns the upstream response.
+- `request_access`: ask the owner for another scope (`serviceId`, optional
+  `reason`). The request appears on the Agents page; approving it adds the scope
+  on the next call. Revoking the agent on that page stops its token immediately.
+
+The same page links to this guide. The rest of this page shows the raw HTTP shape
+for agents that do not use MCP.
 
 ## What you receive
 
