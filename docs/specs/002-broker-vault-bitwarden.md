@@ -1,0 +1,168 @@
+# Spec 002: Bitwarden-compatible vault and agent credential broker
+
+Date: 2026-12-20. Owner request: try acrylmicrovmts as an alternative way for agents to use secrets,
+beside the existing secret files, with a Bitwarden-compatible vault the owner edits in the standard
+Bitwarden clients and a broker that lets agents use a credential without ever holding it.
+
+Names used as compatibility targets only: the Bitwarden protocol and the Vaultwarden compatibility
+target. No Bitwarden or Vaultwarden code is copied; the Bitwarden CLI is a test tool only.
+
+## Goal
+
+The owner sees, adds and edits secrets in a standard Bitwarden client (browser extension, desktop
+app, or `bw` CLI) against our server. Agents never receive a raw credential. An agent asks the
+broker to make one HTTP call with a placeholder; the broker verifies the agent's short-lived signed
+token, enforces that agent's service scope (host, port, method, path), injects the real credential
+from the vault, redacts it from the answer, and appends a signed audit record. The vault server
+never receives plaintext items or the master password.
+
+## Decision: Option 1, our Bitwarden-compatible server plus the broker in acrylmicrovmts
+
+### Options compared
+
+| | Option 1: acrylmicrovmts speaks the Bitwarden client API subset itself | Option 2: run Vaultwarden as the store and read it from our broker |
+|---|---|---|
+| Existing base | The repository already implements phases P1 and P2 in `src/vault/`: identity/prelogin, register, token login and refresh, sync, ciphers, folders, OPAQUE login, two master-password logins for one vault, file storage, and a Bitwarden CLI proof (`scripts/bw-cli-proof.mjs`). | A separate server binary and database must be installed, configured, run and upgraded on z370n; it is a compatibility target, not code in this repository. |
+| Effort for this slice | Add the broker enrollment field (the user key wrapped for the broker), the broker service with persistent state and policy, the vault-to-broker credential store, tests, and the `bw` CLI login proof on z370n. One language, one package, one test suite. | Provision and supervise Vaultwarden on 127.0.0.1, including TLS or a reverse proxy for Bitwarden clients, its database and backups. Then implement a Bitwarden client login/sync/decryption path in the broker: either hold the owner's master password (a full-vault secret in a second place) or create a service account, organizations/collections sharing and RSA-wrapped organization keys. Much more moving protocol surface. |
+| Security: who reads what | Bitwarden clients encrypt items client-side under the user key, exactly as today. The server stores ciphertext, password hashes and wrapped keys. The broker gets the user key only through a broker-sealed envelope (`brokerKey`) created by our client; the broker private key lives only in broker state (0600). The vault server and a stolen `vault.json` alone still see no plaintext. | Vaultwarden keeps the same client-side encryption. The broker still needs a usable key: storing the owner's master password gives the broker full-vault access and puts the password on the broker host; a service account with a shared collection needs organization-key code and setup. Two services (vaultwarden and broker) widen the attack and upgrade surface. |
+| Upgrades | One npm package and repository; the existing vault and broker tests and the `bw` proof run with every change; storage files are ours and versioned with the package. | Independent Vaultwarden releases, database migrations, admin token, TLS certificates and service configs must be tracked and upgraded separately from the broker. |
+| Agent path | The broker reads the vault file (or its in-process store) directly through one typed store interface and decrypts only the requested item during a request. No extra network hop or second API dialect. | The broker must call Vaultwarden over HTTP, keep its login/refresh session or sync loop alive, and translate Bitwarden sync/cipher payloads and organization keys before it can apply its own policy. More failure modes for the same guarantee. |
+| Compatibility | P1/P2 routes are already proven with the Bitwarden CLI; browser extension and desktop app still need running against the server (they are the same self-hosted server URL flow). Our protocol subset can grow with tested routes. | Mature standard-client compatibility and organizations out of the box, which is exactly why it is the compatibility reference for this work. |
+
+**Recommended and chosen: Option 1.** It builds directly on the P1/P2 server and client that already
+exist here, keeps one package and one storage model, and gives the broker a simple, auditable key
+path. The broker addition is small: wrap the existing user key for the broker at enrollment, and let
+the broker read encrypted ciphers from the vault and decrypt an item only while a request is in
+flight. Option 2 adds a second service and still requires the broker to become a Bitwarden client
+with a usable key, for no security gain in this single-host z370n slice.
+
+## How the broker gets a usable key without breaking client-side encryption
+
+The Bitwarden clients encrypt every item under a random 64-byte user key, wrapped for the owner by
+the Bitwarden master key (and by the OPAQUE export key for our client, P2). The server never sees the
+user key or the master password.
+
+For the broker we add one optional field to the account record: `brokerKey`. At enrollment our
+Bitwarden-compatible client generates a broker key pair on the broker host (or receives the broker
+public key) and wraps the existing user key with the broker public key. `brokerKey` is stored beside
+`key` and `opaqueKey`; the vault server treats it as an opaque string and cannot open it. The broker
+private key is kept only in the broker state directory, never in `vault.json`.
+
+The owner still uses any standard Bitwarden client: login, sync, add, edit and delete items are the
+existing P1/P2 routes and the items remain encrypted client-side with the same user key. The broker
+reads the vault's encrypted ciphers, unwraps the user key from `brokerKey` with its private key,
+and decrypts only the item named by the service rule at request time. It never writes plaintext into
+the vault, the audit log, its state files or the agent's response. Changing the master password in
+our client keeps the same user key (P2), so the broker envelope stays valid. A future user-key
+rotation re-wraps `brokerKey`; a broker enrollment can be revoked by removing that field.
+
+The trade-off is stated plainly: the broker holds the user key, so it can decrypt the enrolled
+account's vault items while it runs. Its policy and agent tokens narrow what agents can ask it to
+do, not what the broker process could read. Future organization/collection sharing (P4) can narrow
+this to a broker account and a single collection if needed.
+
+## Broker design for slice 1
+
+### Services and scopes per agent
+
+Scopes are signed into each agent's token and checked against a deny-by-default service policy
+before the vault is opened:
+
+- Each service rule names exact hosts, an optional port list, allowed methods, allowed path
+  prefixes, a vault secret name, a required secret scope, the header to inject (for example
+  `authorization` with prefix `Bearer `), and a placeholder (`__coolify_token__`).
+- Each agent has a short-lived token minted by the orchestrator with `agentId`, `vaultId`, the
+  `services` that agent may use, and `issuedAt`/`expiresAt`. There is no long-lived agent token;
+  expiry is the revocation lever.
+- Slice 1 has one service rule, `coolify-read`: host `192.168.178.33`, port `[8000]`, method
+  `GET` only, path prefix `/api/v1/applications`, secret item `coolify-api-token`, secret scope
+  `coolify/z370n`, injected as `authorization: Bearer <value>`. An agent token scoped to
+  `coolify-read` can make the read call. Any other host, port, method (including any `PATCH`), path
+  or token scope is refused with a stable code and a readable reason, and the refusal is audited.
+
+### Authentication and HTTP service
+
+- The broker is its own loopback HTTP service (`127.0.0.1` only; binding any other host is refused),
+  started as the z370n user, no root. Its agent endpoint is `POST /v1/call` with JSON
+  `{ agentToken, url, method, headers?, body? }`; it uses the library's `AgentBroker.handle`.
+- Agent authentication is the signed token in `agentToken`; verification uses the orchestrator
+  public key from broker state. The token is minted outside the agent process by the orchestrator
+  (`mintAgentToken`); a one-page how-to shows the agent call shape.
+- Successful responses are JSON `{ ok: true, status, headers, body, decision }`; refusals use a
+  non-2xx status and JSON `{ ok: false, code, message }` with no secret material. The broker
+  disables upstream redirects, enforces the body size limit, and strips credential headers from
+  responses.
+
+### Persistent storage
+
+- **Vault data** stays in the existing vault server data directory: `vault.json` holds accounts
+  (including the optional `brokerKey` envelope), ciphers and folders as ciphertext; `secrets.json`
+  holds the pepper, token signing key and OPAQUE keys. Both 0600, directory 0700. The vault server
+  stays the only writer of `vault.json`; standard Bitwarden clients edit items through it.
+- **Broker state** lives in a separate directory (0700, files 0600):
+  - `keys.json`: broker encryption key pair, orchestrator signing key pair (public key verifies
+    agent tokens), audit signing key pair. Generated once by a broker init command.
+  - `policy.json`: service rules (no credentials).
+  - `audit.jsonl`: one signed audit event per line, hash-chained across restarts. The broker loads
+    and verifies the chain at startup, appends with `secret.used` or `secret.denied`, and never
+    records bodies or credentials. Offline verification uses `verifyAuditLog` (a CLI verify
+    command reads the file and reports the chain status).
+- The broker never copies the raw credential into vault data or broker state. The Coolify token is
+  read from its existing z370n file during import, encrypted client-side into the vault as the
+  `coolify-api-token` item, and exists in plaintext only in the importer and broker process memory
+  for the request.
+
+### Real Coolify path for slice 1
+
+On z370n, as the z370n user and bound to 127.0.0.1 only:
+
+1. Start the vault server and create a vault account with our client, enrolling the broker key.
+2. Import the Coolify token from `~/.secure-upload/coolify/coolify.json` into a login item named
+   `coolify-api-token` with scope `coolify/z370n`; never print it, never copy it to the Mac or any
+   other agent.
+3. Start the broker with policy `coolify-read` and mint a short-lived token for one agent.
+4. The agent calls `GET /api/v1/applications` through `POST /v1/call` with only the token and a
+   placeholder; the broker injects the Coolify credential and returns the applications list. The
+   agent never sees the credential.
+5. The same agent attempts `PATCH /api/v1/applications/...` through the broker; it is refused with
+   `E903` and a readable reason before the vault is opened.
+6. Both decisions are in `audit.jsonl`; verify the chain offline with the broker's audit public key.
+
+The slice 1 proof runs the services for the proof and stops them; no root, no LAN or public port,
+and nothing touches the owner's real `~/.acryl`.
+
+## Threat model limits, in plain words
+
+- **Who can read a credential:** the vault server and a stolen `vault.json`/`secrets.json` see
+  ciphertext and password verifiers, not item plaintext. The broker host and anyone who can read
+  broker state files, broker process memory, or the vault data together with the broker private
+  key can recover the enrolled account's items while the broker runs. The owner's master password
+  is never stored. Standard Bitwarden clients encrypt items on the owner's device; the broker
+  obtains the user key only through the broker-sealed envelope.
+- **What the agent gets:** a short-lived token scoped to named services, a placeholder and the
+  broker's redacted response. The agent cannot read the raw credential from its environment, files
+  or audit log. It can still abuse any endpoint it is allowed to call (the broker is G2, not an
+  upstream-issued short-lived token or attested enclave), and a stolen token works until it
+  expires within its scope.
+- **What the broker does not protect:** a compromised broker host or root on z370n, a malicious
+  client, or a credential echoed by an upstream beyond the broker's redaction are outside the
+  guarantee. The audit log is tamper-evident but lives on the broker host; an attacker who controls
+  that host and its keys can rewrite it, so copy it off-host if it must resist the host operator.
+- **Environment:** the vault server and broker bind 127.0.0.1 only and run as the z370n user, no
+  root. `~/.secure-upload` files stay where they are; the experiment is an alternative next to
+  them, not a migration. z370n was compromised once, so no LAN or public listener is opened.
+- **Bitwarden compatibility:** the Bitwarden protocol subset in P1/P2 is proven with the `bw` CLI;
+  the browser extension and desktop app are still to be run against this server. The server does
+  not implement Bitwarden organizations, attachments, two-step login, Send, emergency access or
+  the web vault in this slice.
+
+## Verification
+
+- Unit and integration tests for policy scope (host, port, method, path), token scope/expiry,
+  injection and redaction, readable refusals, audit chain including denials, persistent broker
+  state and restart, vault broker-key enrollment/decryption, and an item edited in the vault being
+  read by the broker on the next call.
+- `bw` CLI login, sync and item add/edit proof against our vault server on z370n (TLS loopback),
+  plus the real Coolify GET and refused PATCH through the broker, and offline audit verification.
+- One-page agent how-to in `docs/` describing the broker URL, token, placeholders, the Coolify read
+  call and the refused write call.
