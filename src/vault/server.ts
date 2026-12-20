@@ -11,16 +11,30 @@
  */
 
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { existsSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
+import { extname, join, normalize, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { serverCreateRegistrationResponse, serverFinishLogin, serverGetPublicKey, serverStartLogin } from "../opaque.js";
+import { loadBrokerKeys } from "../broker/state.js";
+import {
+  AdminError,
+  activityView,
+  backupBundle,
+  connectAgent,
+  decideRequestView,
+  listAgentsView,
+  revokeAgentView,
+} from "./admin.js";
 import {
   checkVerifier,
   makeVerifier,
   sha256Base64,
   type ServerSecrets,
 } from "./secrets.js";
+import { consumeSetupState, readSetupState, verifySetupCode, type SetupState } from "./setup.js";
 import { DEFAULT_KDF, type CipherRecord, type FolderRecord, type KdfSettings, type UserRecord, type VaultStore } from "./store.js";
 
 const ACCESS_TOKEN_SECONDS = 3600;
@@ -42,6 +56,16 @@ export interface VaultServerOptions {
   log?: (line: string) => void;
   /** What the landing page and the startup block call this build. */
   version?: string;
+  /** Built web client directory (defaults to dist/web beside the compiled server). */
+  webDir?: string;
+  /** Broker state directory; enables the admin API and the setup page's broker public key. */
+  brokerStateDir?: string;
+  /** Broker loopback URL shown in the Connect-agent one-liner. */
+  brokerUrl?: string;
+  /** Vault data directory included in encrypted backups. */
+  dataDir?: string;
+  /** One-time setup/claim state file. */
+  setupFile?: string;
 }
 
 class HttpError extends Error {
@@ -98,6 +122,41 @@ export function createVaultServer(options: VaultServerOptions): Server {
   const failures = new Map<string, { count: number; resetAt: number }>();
   /** Single-use OPAQUE login states, by login id. They hold the pending session key, so they never leave memory. */
   const opaqueAttempts = new Map<string, { email: string; state: string; expiresAt: number }>();
+  const setupFile = options.setupFile ?? (options.dataDir ? join(options.dataDir, "setup.json") : undefined);
+  const brokerUrl = options.brokerUrl ?? "http://127.0.0.1:14322";
+
+  const loadSetup = (): SetupState | undefined => (setupFile ? readSetupState(setupFile) : undefined);
+  const brokerPublicKey = (): string | undefined => {
+    if (!options.brokerStateDir) return undefined;
+    try {
+      return loadBrokerKeys(options.brokerStateDir).brokerEncryption.publicKey;
+    } catch {
+      return undefined;
+    }
+  };
+  const requireSetupCode = (body: Json, mode: SetupState["mode"]): SetupState => {
+    assertNotLocked("__setup__");
+    const state = loadSetup();
+    if (!state) throw new HttpError(403, "Setup is not open.");
+    if (state.mode !== mode) {
+      throw new HttpError(409, mode === "create" ? "This vault already has an account." : "This vault has no account to claim.");
+    }
+    const code = typeof body.setupCode === "string" ? body.setupCode : "";
+    if (!verifySetupCode(state, code)) {
+      recordFailure("__setup__");
+      throw new HttpError(403, "Setup code is incorrect.");
+    }
+    failures.delete("__setup__");
+    return state;
+  };
+  const adminAction = <T>(action: () => T): T => {
+    try {
+      return action();
+    } catch (error) {
+      if (error instanceof AdminError) throw new HttpError(error.status, error.message);
+      throw error;
+    }
+  };
 
   const assertNotLocked = (email: string) => {
     const gate = failures.get(email);
@@ -362,7 +421,7 @@ export function createVaultServer(options: VaultServerOptions): Server {
 
   const routes: Array<[string, RegExp, Handler, boolean]> = [];
   const route = (method: string, pattern: string, handler: Handler, auth = true) => {
-    const regex = new RegExp(`^${pattern.replace(/:id/g, "([0-9a-fA-F-]{36})")}$`);
+    const regex = new RegExp(`^${pattern.replace(/:id/g, "([0-9a-fA-F-]{36})").replace(/:key/g, "([^/]+)")}$`);
     routes.push([method, regex, handler, auth]);
   };
 
@@ -417,8 +476,7 @@ export function createVaultServer(options: VaultServerOptions): Server {
     return body.brokerKey;
   };
 
-  const register: Handler = async ({ body }) => {
-    if (!allowRegistration) throw new HttpError(403, "Registration is disabled on this server.");
+  const newUserFromBody = async (body: Json): Promise<UserRecord> => {
     const email = requireString(body, "email", 256).trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new HttpError(400, "email is invalid.");
     const masterPasswordHash = requireString(body, "masterPasswordHash", 1000);
@@ -447,11 +505,102 @@ export function createVaultServer(options: VaultServerOptions): Server {
       ...kdf,
     };
     if (store.getUserByEmail(email)) throw new HttpError(400, "Email is already taken.");
-    store.insertUser(user);
+    return user;
+  };
+
+  const register: Handler = async ({ body }) => {
+    if (!allowRegistration) throw new HttpError(403, "Registration is disabled on this server.");
+    store.insertUser(await newUserFromBody(body));
     return {};
   };
   route("POST", "/identity/accounts/register", register, false);
   route("POST", "/api/accounts/register", register, false);
+
+  // ---- first-run setup and legacy claim ---------------------------------------
+
+  route("GET", "/api/setup", () => {
+    const state = loadSetup();
+    const publicKey = brokerPublicKey();
+    if (state) {
+      if (state.mode === "create") {
+        return {
+          state: "create",
+          requiresSetupCode: true,
+          ...(publicKey === undefined ? {} : { brokerPublicKey: publicKey }),
+        };
+      }
+      const user = store.getUserById(state.claim?.userId ?? "");
+      if (!user) return { state: "login" };
+      return { state: "claim", requiresSetupCode: true, email: user.email };
+    }
+    if (store.listUsers().length === 0 && allowRegistration) {
+      return {
+        state: "create",
+        requiresSetupCode: false,
+        ...(publicKey === undefined ? {} : { brokerPublicKey: publicKey }),
+      };
+    }
+    return { state: "login" };
+  }, false);
+
+  route("POST", "/api/setup/create", async ({ body }) => {
+    const state = loadSetup();
+    if (state) requireSetupCode(body, "create");
+    else if (store.listUsers().length > 0 || !allowRegistration) throw new HttpError(403, "Setup is not open.");
+    const user = await newUserFromBody(body);
+    if (brokerPublicKey() !== undefined && user.brokerKey === undefined) {
+      throw new HttpError(400, "brokerKey is required for this server.");
+    }
+    store.insertUser(user);
+    if (state && setupFile) consumeSetupState(setupFile);
+    return {};
+  }, false);
+
+  route("POST", "/api/setup/claim/start", ({ body }) => {
+    const state = requireSetupCode(body, "claim");
+    const user = store.getUserById(state.claim?.userId ?? "");
+    if (!user) throw new HttpError(404, "Account not found.");
+    return { userId: user.id, email: user.email, claimKey: state.claim!.key };
+  }, false);
+
+  route("POST", "/api/setup/claim", async ({ body }) => {
+    const state = requireSetupCode(body, "claim");
+    const user = store.getUserById(state.claim?.userId ?? "");
+    if (!user) throw new HttpError(404, "Account not found.");
+    const newHash = requireString(body, "masterPasswordHash", 1000);
+    if (!isEncString(body.key)) throw new HttpError(400, "key must be produced by the client.");
+    const kdf = kdfFromBody(body);
+    const opaque = opaqueFromBody(body);
+    const at = now().toISOString();
+    const next: UserRecord = {
+      ...user,
+      ...kdf,
+      key: body.key,
+      passwordVerifier: await makeVerifier(secrets.pepper, newHash),
+      securityStamp: randomUUID(),
+      revisionDate: at,
+    };
+    if (opaque.opaqueRecord && opaque.opaqueKey) {
+      next.opaqueRecord = opaque.opaqueRecord;
+      next.opaqueKey = opaque.opaqueKey;
+    } else {
+      delete next.opaqueRecord;
+      delete next.opaqueKey;
+    }
+    store.updateUser(next);
+    store.removeRefreshForUser(user.id);
+    for (const file of state.removeAfterClaim ?? []) {
+      try {
+        unlinkSync(file);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+          throw new HttpError(500, "Could not remove the legacy master password file.");
+        }
+      }
+    }
+    if (setupFile) consumeSetupState(setupFile);
+    return {};
+  }, false);
 
   route("POST", "/api/accounts/broker-key", ({ user, body }) => {
     const brokerKey = brokerKeyFromBody(body);
@@ -665,6 +814,66 @@ export function createVaultServer(options: VaultServerOptions): Server {
     return {};
   });
 
+  // ---- owner admin API for the web client ---------------------------------------
+
+  route("GET", "/api/admin/agents", () => {
+    if (!options.brokerStateDir) return { agents: [], requests: [], services: [], brokerUrl };
+    return { ...listAgentsView(options.brokerStateDir), brokerUrl };
+  });
+
+  route("POST", "/api/admin/agents", ({ user, body }) => {
+    if (!options.brokerStateDir) throw new HttpError(503, "Broker state is not configured.");
+    const agentId = requireString(body, "agentId", 100);
+    if (!Array.isArray(body.services) || body.services.some((entry) => typeof entry !== "string")) {
+      throw new HttpError(400, "services must be a list of scope ids.");
+    }
+    const ttlDays = typeof body.ttlDays === "number" ? body.ttlDays : undefined;
+    return adminAction(() =>
+      connectAgent({
+        stateDir: options.brokerStateDir!,
+        brokerUrl,
+        vaultId: user.id,
+        agentId,
+        services: body.services as string[],
+        ...(ttlDays === undefined ? {} : { ttlDays }),
+        now: now(),
+      }),
+    );
+  });
+
+  route("POST", "/api/admin/agents/:key/revoke", ({ params }) => {
+    if (!options.brokerStateDir) throw new HttpError(503, "Broker state is not configured.");
+    let agentId: string;
+    try {
+      agentId = decodeURIComponent(params[0] ?? "");
+    } catch {
+      throw new HttpError(400, "Agent id is invalid.");
+    }
+    return { agent: adminAction(() => revokeAgentView(options.brokerStateDir!, agentId, now())) };
+  });
+
+  route("POST", "/api/admin/requests/:id/approve", ({ params }) => {
+    if (!options.brokerStateDir) throw new HttpError(503, "Broker state is not configured.");
+    return adminAction(() => decideRequestView(options.brokerStateDir!, params[0]!, "approved"));
+  });
+  route("POST", "/api/admin/requests/:id/deny", ({ params }) => {
+    if (!options.brokerStateDir) throw new HttpError(503, "Broker state is not configured.");
+    return adminAction(() => decideRequestView(options.brokerStateDir!, params[0]!, "denied"));
+  });
+
+  route("GET", "/api/admin/activity", () => {
+    if (!options.brokerStateDir) return { verified: true, count: 0, events: [], verdict: { ok: true } };
+    return activityView(options.brokerStateDir);
+  });
+
+  route("GET", "/api/admin/backup", () =>
+    backupBundle({
+      ...(options.dataDir === undefined ? {} : { vaultDataDir: options.dataDir }),
+      ...(options.brokerStateDir === undefined ? {} : { brokerStateDir: options.brokerStateDir }),
+      now: now(),
+    }),
+  );
+
   // Newer apps tell the server the id (no key material) of the user key they unlocked.
   // The id is not needed to serve a vault, so it is checked and acknowledged.
   route("POST", "/api/accounts/key-management/user-key-id", ({ body }) => {
@@ -700,61 +909,78 @@ export function createVaultServer(options: VaultServerOptions): Server {
     }
   };
 
-  /** The page a person sees at /: what this is, how to connect, and nothing external. */
-  const rootPage = (baseUrl: string) => `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>acrylmicrovmts vault server ${version}</title>
-<style>
-:root { color-scheme: light dark; }
-body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f6f6f8; color: #17171a; }
-main { max-width: 44rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
-h1 { font-size: 1.35rem; margin: 0 0 .4rem; }
-h2 { font-size: 1rem; margin: 1.8rem 0 .6rem; }
-p { margin: 0 0 .8rem; }
-ol { padding-left: 1.2rem; display: grid; gap: .65rem; }
-code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-code { background: rgba(127,127,160,.16); padding: .1rem .35rem; border-radius: 4px; }
-pre { background: rgba(127,127,160,.12); padding: .7rem .8rem; border-radius: 8px; overflow-x: auto; margin: 0 0 .8rem; }
-.state { display: inline-block; font: 600 12px/1.4 system-ui, sans-serif; padding: .15rem .55rem; border-radius: 999px; background: rgba(4,120,87,.14); color: #0a7a55; }
-.off { background: rgba(180,83,9,.14); color: #b45309; }
-.small { font-size: 12.5px; opacity: .8; }
-@media (prefers-color-scheme: dark) {
-  body { background: #141416; color: #e8e8ea; }
-  a { color: #8ab4ff; }
-  .state { background: rgba(52,211,153,.16); color: #6ee7b7; }
-  .state.off { background: rgba(251,191,36,.14); color: #fbbf24; }
-}
-</style>
-</head>
-<body>
-<main>
-<h1>acrylmicrovmts vault server ${version}</h1>
-<p>A vault server that works with the Bitwarden apps. It stores only encrypted data: the server never sees your items or your master password.</p>
-<p><span class="state${allowRegistration ? "" : " off"}">${allowRegistration ? "Registration is open" : "Registration is closed"}</span></p>
-<h2>Connect</h2>
-<ol>
-<li>The apps and the Bitwarden CLI need https, even on localhost: start the server with <code>--tls-cert</code> and <code>--tls-key</code>, or put a TLS proxy in front.</li>
-<li>${allowRegistration ? `Create an account: <pre>acrylmicrovmts register --server ${baseUrl} --email you@example.com</pre>` : `Registration is closed, so no new account can be made here. Drop <code>--no-registration</code> to allow one.`}</li>
-<li>The Bitwarden CLI: <pre>bw config server ${baseUrl}</pre></li>
-<li>The Bitwarden apps: choose self-hosted as the server and enter <code>${baseUrl}</code>, then log in.</li>
-</ol>
-<p class="small">Prototype: use test entries only. Setup, certificates and backups: <a href="https://github.com/acryldev/acrylmicrovmts/blob/main/docs/vault-server.md">docs/vault-server.md</a></p>
-</main>
-</body>
-</html>
-`;
-
-  const sendHtml = (res: ServerResponse, html: string) => {
+  const webDir = options.webDir ?? resolve(fileURLToPath(new URL(".", import.meta.url)), "../web");
+  const webRoot = resolve(webDir);
+  const WEB_CSP =
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+  const MIME: Record<string, string> = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+    ".json": "application/json; charset=utf-8",
+    ".woff2": "font/woff2",
+    ".wasm": "application/wasm",
+  };
+  const safeWebFile = (rawPath: string): string | undefined => {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(rawPath);
+    } catch {
+      return undefined;
+    }
+    if (decoded.includes("\0")) return undefined;
+    const full = resolve(webRoot, decoded.replace(/^\/+/, ""));
+    if (full !== webRoot && !full.startsWith(`${webRoot}${sep}`)) return undefined;
+    return full;
+  };
+  const sendWeb = (req: IncomingMessage, res: ServerResponse, rawPath: string) => {
+    const clean = rawPath.replace(/\/+$/, "") || "/";
+    const fileRequest = clean.startsWith("/assets/") || extname(clean) !== "";
+    if (fileRequest) {
+      const file = safeWebFile(clean);
+      if (file && existsSync(file) && statSync(file).isFile()) {
+        const data = readFileSync(file);
+        const type = MIME[extname(file).toLowerCase()] ?? "application/octet-stream";
+        const isHtml = type.startsWith("text/html");
+        res.writeHead(200, {
+          "content-type": type,
+          "cache-control": clean.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
+          "x-content-type-options": "nosniff",
+          ...(isHtml ? { "content-security-policy": WEB_CSP, "referrer-policy": "no-referrer" } : {}),
+        });
+        res.end(req.method === "HEAD" ? undefined : data);
+        options.log?.(`${req.method} ${clean} 200`);
+        return;
+      }
+      throw new HttpError(404, "Not found.");
+    }
+    const indexFile = join(webRoot, "index.html");
+    if (existsSync(indexFile)) {
+      const data = readFileSync(indexFile);
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": WEB_CSP,
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+      });
+      res.end(req.method === "HEAD" ? undefined : data);
+      options.log?.(`${req.method} ${clean} 200`);
+      return;
+    }
+    const fallback = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ACRYL Vault</title></head><body><main><h1>ACRYL Vault</h1><p>The web client has not been built in this checkout. Run <code>npm run build</code>.</p></main></body></html>`;
     res.writeHead(200, {
       "content-type": "text/html; charset=utf-8",
       "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
     });
-    res.end(html);
+    res.end(req.method === "HEAD" ? undefined : fallback);
+    options.log?.(`${req.method} ${clean} 200`);
   };
 
   const send = (res: ServerResponse, status: number, payload: unknown) => {
@@ -773,18 +999,16 @@ pre { background: rgba(127,127,160,.12); padding: .7rem .8rem; border-radius: 8p
     }
     try {
       const url = new URL(req.url ?? "/", "http://vault.local");
-      const path = url.pathname.replace(/\/+$/, "").toLowerCase() || "/";
-      if (req.method === "GET" && (path === "/" || path === "/index.html")) {
-        // the Host header is client input: keep only host[:port] characters, so nothing can be injected into the page
-        const host = /^[A-Za-z0-9.\-:\[\]]{1,255}$/.test(req.headers.host ?? "") ? req.headers.host! : "127.0.0.1:8087";
-        sendHtml(res, rootPage(`${options.tls ? "https" : "http"}://${host}`));
-        options.log?.(`GET ${path} 200`);
-        return;
-      }
+      const path = url.pathname.replace(/\/+$/, "") || "/";
       const hit = routes.find(([method, regex]) => method === req.method && regex.test(path));
       if (!hit) {
         const known = routes.some(([, regex]) => regex.test(path));
-        throw new HttpError(known ? 405 : 404, "Not found.");
+        if (known) throw new HttpError(405, "Not found.");
+        if ((req.method === "GET" || req.method === "HEAD") && !/^\/(api|identity|events|alive)(\/|$)/.test(path)) {
+          sendWeb(req, res, url.pathname);
+          return;
+        }
+        throw new HttpError(404, "Not found.");
       }
       const [, regex, handler, auth] = hit;
       const user = auth ? authenticate(req) : (undefined as unknown as UserRecord);

@@ -10,13 +10,21 @@ import { loadServerSecrets } from "./secrets.js";
 import { FileVaultStore } from "./store.js";
 
 export * from "./account-kit.js";
+export * from "./admin.js";
 export * from "./broker-key.js";
 export * from "./client.js";
 export * from "./secrets.js";
 export * from "./server.js";
+export * from "./setup.js";
 export * from "./store.js";
 
-export interface ServeOptions extends Partial<Pick<VaultServerOptions, "allowRegistration" | "tls" | "log" | "version">> {
+export interface ServeOptions
+  extends Partial<
+    Pick<
+      VaultServerOptions,
+      "allowRegistration" | "tls" | "log" | "version" | "webDir" | "brokerStateDir" | "brokerUrl" | "setupFile"
+    >
+  > {
   dataDir: string;
   port: number;
   host?: string;
@@ -31,6 +39,11 @@ export async function serveVault(options: ServeOptions): Promise<Server> {
     tls: options.tls,
     log: options.log,
     version: options.version,
+    dataDir: options.dataDir,
+    ...(options.webDir === undefined ? {} : { webDir: options.webDir }),
+    ...(options.brokerStateDir === undefined ? {} : { brokerStateDir: options.brokerStateDir }),
+    ...(options.brokerUrl === undefined ? {} : { brokerUrl: options.brokerUrl }),
+    ...(options.setupFile === undefined ? {} : { setupFile: options.setupFile }),
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

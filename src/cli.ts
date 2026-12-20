@@ -13,7 +13,7 @@
 
 import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -25,6 +25,8 @@ import {
   verifyBrokerAudit,
 } from "./broker/node.js";
 import { mintAgentToken } from "./broker/token.js";
+import { runMcpServer } from "./mcp.js";
+import { uninstall, up } from "./install.js";
 import { DEFAULT_KDF, createVaultAccount, loginVault, serveVault } from "./vault/index.js";
 
 const require = createRequire(import.meta.url);
@@ -35,8 +37,17 @@ export const usage = `acrylmicrovmts ${version} - a vault server that works with
 usage: acrylmicrovmts <command> [options]
 
 commands:
+  up          install and start the vault + broker user services
+                [--home DIR] [--instance NAME] [--policy FILE]
+                [--vault-port N] [--broker-port N] [--no-tailscale]
+                prints the URL and one-time setup code
+  uninstall   stop and remove the user services
+                [--home DIR] [--instance NAME] [--keep-data]
+  mcp         run the agent MCP server on stdio
+                (ACRYL_BROKER_URL, ACRYL_AGENT_TOKEN / --token)
   serve       run the vault server
                 --port 8087  --data ./vault-data  [--host 127.0.0.1]
+                [--home DIR] [--broker-url URL] [--web-dir DIR]
                 [--tls-cert FILE --tls-key FILE]  (the Bitwarden apps need https)
                 [--no-registration]  [--verbose]  [--quiet]
   register    create an account on a running server
@@ -122,12 +133,20 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = cons
 
   const [command, ...rest] = argv;
   if (command === "broker") return await brokerMain(rest, io);
+  if (command === "up") return await upMain(rest, io);
+  if (command === "uninstall") return uninstallMain(rest, io);
+  if (command === "mcp") return await mcpMain(rest, io);
   const { values } = parseArgs({
     args: rest,
     options: {
       port: { type: "string", default: "8087" },
       host: { type: "string", default: "127.0.0.1" },
       data: { type: "string", default: "./vault-data" },
+      home: { type: "string" },
+      "broker-state": { type: "string" },
+      "broker-url": { type: "string" },
+      "setup-file": { type: "string" },
+      "web-dir": { type: "string" },
       "tls-cert": { type: "string" },
       "tls-key": { type: "string" },
       "no-registration": { type: "boolean", default: false },
@@ -136,7 +155,6 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = cons
       server: { type: "string" },
       email: { type: "string" },
       kdf: { type: "string", default: "argon2id" },
-      "broker-state": { type: "string" },
     },
   });
 
@@ -145,25 +163,34 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = cons
     const key = values["tls-key"];
     if (Boolean(cert) !== Boolean(key)) throw new Error("--tls-cert and --tls-key go together");
     const allowRegistration = !values["no-registration"];
+    const home = values.home === undefined ? undefined : resolve(values.home);
+    const dataDir = home === undefined ? values.data : join(home, "vault");
+    const brokerStateDir = values["broker-state"] ?? (home === undefined ? undefined : join(home, "broker"));
+    const brokerUrl = values["broker-url"] ?? "http://127.0.0.1:14322";
+    const setupFile = values["setup-file"] ?? (home === undefined ? undefined : join(dataDir, "setup.json"));
     const server = await serveVault({
-      dataDir: values.data,
+      dataDir,
       port: Number(values.port),
       host: values.host,
       allowRegistration,
       version,
       log: values.verbose ? (line) => io.out(line) : undefined,
       tls: cert && key ? { cert: readFileSync(cert), key: readFileSync(key) } : undefined,
+      ...(values["web-dir"] === undefined ? {} : { webDir: values["web-dir"] }),
+      ...(brokerStateDir === undefined ? {} : { brokerStateDir }),
+      brokerUrl,
+      ...(setupFile === undefined ? {} : { setupFile }),
     });
     const scheme = cert ? "https" : "http";
     const url = `${scheme}://${values.host}:${Number(values.port)}`;
-    io.out(`vault listening on ${url} (data: ${values.data})`);
+    io.out(`vault listening on ${url} (data: ${dataDir})`);
     if (!values.quiet)
       for (const line of startupInstructions({
         url,
         tls: Boolean(cert),
         registration: allowRegistration,
         port: Number(values.port),
-        dataDir: values.data,
+        dataDir,
       }))
         io.out(line);
     const stop = () => server.close(() => process.exit(0));
@@ -198,6 +225,130 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = cons
   return 2;
 }
 
+
+const upUsage = `usage: acrylmicrovmts up [options]
+
+Installs and starts the vault and broker user services, creates state if needed,
+sets TLS (Tailscale when available, otherwise local) and prints the URL and a
+one-time setup code.
+
+options:
+  --home DIR             state and runtime directory (default ~/.local/share/acrylmicrovmts)
+  --instance NAME        namespace the service units (for side-by-side installs)
+  --policy FILE          broker policy file copied on a fresh install
+  --vault-port N         vault loopback port (a free port is picked if taken)
+  --broker-port N        broker loopback port
+  --public-url URL       URL to print when an external proxy provides TLS
+  --tls-cert FILE --tls-key FILE  use existing certificate files
+  --no-tailscale         skip Tailscale certificate/serve detection
+  --remove-after-claim FILE  delete this legacy master-password file after a claim
+`;
+
+const uninstallUsage = `usage: acrylmicrovmts uninstall [options]
+
+Stops and removes the vault and broker user services.
+
+options:
+  --home DIR       state and runtime directory (default ~/.local/share/acrylmicrovmts)
+  --instance NAME  namespace the service units
+  --keep-data      keep the vault and broker state files
+`;
+
+const mcpUsage = `usage: acrylmicrovmts mcp [--broker-url URL] [--token TOKEN]
+
+Runs the agent MCP server on stdio. Env: ACRYL_BROKER_URL (default
+http://127.0.0.1:14322) and ACRYL_AGENT_TOKEN. Tools: list_services,
+call_service, request_access.`;
+
+async function upMain(args: string[], io: Io): Promise<number> {
+  if (args.includes("--help") || args.includes("-h")) {
+    io.out(upUsage);
+    return 0;
+  }
+  const { values } = parseArgs({
+    args,
+    options: {
+      home: { type: "string" },
+      instance: { type: "string" },
+      policy: { type: "string" },
+      "vault-port": { type: "string" },
+      "broker-port": { type: "string" },
+      "public-url": { type: "string" },
+      "tls-cert": { type: "string" },
+      "tls-key": { type: "string" },
+      "no-tailscale": { type: "boolean", default: false },
+      "remove-after-claim": { type: "string", multiple: true, default: [] },
+      "unit-dir": { type: "string" },
+    },
+  });
+  const result = await up({
+    ...(values.home === undefined ? {} : { home: resolve(values.home) }),
+    ...(values.instance === undefined ? {} : { instance: values.instance }),
+    ...(values.policy === undefined ? {} : { policyFile: resolve(values.policy) }),
+    ...(values["vault-port"] === undefined ? {} : { vaultPort: Number(values["vault-port"]) }),
+    ...(values["broker-port"] === undefined ? {} : { brokerPort: Number(values["broker-port"]) }),
+    ...(values["public-url"] === undefined ? {} : { publicUrl: values["public-url"] }),
+    ...(values["tls-cert"] === undefined ? {} : { tlsCert: values["tls-cert"] }),
+    ...(values["tls-key"] === undefined ? {} : { tlsKey: values["tls-key"] }),
+    ...(values["no-tailscale"] ? { noTailscale: true } : {}),
+    ...(values["remove-after-claim"].length > 0
+      ? { removeAfterClaim: values["remove-after-claim"].map((file) => resolve(file)) }
+      : {}),
+    ...(values["unit-dir"] === undefined ? {} : { unitDir: resolve(values["unit-dir"]) }),
+  });
+  io.out("ACRYL Vault is ready.");
+  io.out(`Open: ${result.url}`);
+  io.out(`Setup code: ${result.setupCode}`);
+  io.out(
+    result.setupMode === "create"
+      ? "Enter the one-time setup code on the page to create your vault."
+      : "Enter the one-time setup code on the page to set your master password.",
+  );
+  return 0;
+}
+
+function uninstallMain(args: string[], io: Io): number {
+  if (args.includes("--help") || args.includes("-h")) {
+    io.out(uninstallUsage);
+    return 0;
+  }
+  const { values } = parseArgs({
+    args,
+    options: {
+      home: { type: "string" },
+      instance: { type: "string" },
+      "keep-data": { type: "boolean", default: false },
+      "unit-dir": { type: "string" },
+    },
+  });
+  const homeArg = values.home === undefined ? undefined : resolve(values.home);
+  uninstall({
+    ...(homeArg === undefined ? {} : { home: homeArg }),
+    ...(values.instance === undefined ? {} : { instance: values.instance }),
+    ...(values["keep-data"] ? { keepData: true } : {}),
+    ...(values["unit-dir"] === undefined ? {} : { unitDir: resolve(values["unit-dir"]) }),
+  });
+  io.out(values["keep-data"] ? "ACRYL Vault services removed; data kept." : "ACRYL Vault uninstalled.");
+  return 0;
+}
+
+async function mcpMain(args: string[], io: Io): Promise<number> {
+  if (args.includes("--help") || args.includes("-h")) {
+    io.out(mcpUsage);
+    return 0;
+  }
+  const { values } = parseArgs({
+    args,
+    options: {
+      "broker-url": { type: "string" },
+      token: { type: "string" },
+    },
+  });
+  const brokerUrl = values["broker-url"] ?? process.env.ACRYL_BROKER_URL ?? "http://127.0.0.1:14322";
+  const token = values.token ?? process.env.ACRYL_AGENT_TOKEN ?? "";
+  await runMcpServer({ brokerUrl, token, version });
+  return 0;
+}
 
 const brokerUsage = `usage: acrylmicrovmts broker <command> [options]
 

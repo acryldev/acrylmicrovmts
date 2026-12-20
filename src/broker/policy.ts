@@ -17,6 +17,39 @@ export function findService(policy: BrokerPolicy, hostname: string): ServiceRule
   );
 }
 
+/** Plain name for a service rule, e.g. "Coolify read (z370n)" becomes "Coolify". */
+export function plainServiceName(service: Pick<ServiceRule, "id" | "label">): string {
+  const label = service.label.replace(/\s*\([^)]*\)\s*$/, "").trim();
+  const stripped = label.replace(/\s+(read|write|call|access)$/i, "").trim();
+  return stripped || service.id;
+}
+
+/** The verb used in readable activity rows for this service's allowed methods. */
+export function plainServiceVerb(service: Pick<ServiceRule, "methods"> | undefined): string {
+  const methods = service?.methods ?? ["GET"];
+  return methods.every((method) => method === "GET" || method === "HEAD") ? "read" : "called";
+}
+
+/** One plain sentence the Agents page can show without exposing hosts and tokens. */
+export function describeService(service: ServiceRule): string {
+  if (service.description && service.description.trim() !== "") return service.description.trim();
+  const methods = service.methods ?? ["GET"];
+  const readOnly = methods.every((method) => method === "GET" || method === "HEAD");
+  const paths = (service.pathPrefixes ?? ["/"]).join(", ");
+  const ports = service.ports && service.ports.length > 0 ? `:${service.ports.join(",")}` : "";
+  const hosts = service.hosts.join(", ");
+  const action = readOnly ? "Read" : "Call";
+  return `${action} ${plainServiceName(service)} (${methods.join(", ")} ${paths} on ${hosts}${ports})`;
+}
+
+/** Base URL for an agent tool call, using the first exact host and port on the rule. */
+export function serviceBaseUrl(service: ServiceRule): string {
+  const host = service.hosts[0] ?? "localhost";
+  const port = service.ports?.[0];
+  const scheme = port === 443 ? "https" : "http";
+  return `${scheme}://${host}${port === undefined ? "" : `:${port}`}`;
+}
+
 export function assertAllowed(params: {
   service: ServiceRule;
   method: string;

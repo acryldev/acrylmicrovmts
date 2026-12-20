@@ -81,6 +81,7 @@ export interface RefreshRecord {
 }
 
 export interface VaultStore {
+  listUsers(): UserRecord[];
   getUserByEmail(email: string): UserRecord | undefined;
   getUserById(id: string): UserRecord | undefined;
   /** Fails if the email is taken. */
@@ -123,6 +124,9 @@ export class MemoryVaultStore implements VaultStore {
   /** Called after every mutation. */
   protected changed(): void {}
 
+  listUsers() {
+    return [...this.users.values()];
+  }
   getUserByEmail(email: string) {
     for (const user of this.users.values()) if (user.email === email) return user;
     return undefined;

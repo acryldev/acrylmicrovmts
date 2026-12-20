@@ -44,6 +44,8 @@ export type BrokerOptions = {
   initialAuditLog?: readonly AuditEvent[];
   /** Called for each new audit record before it is returned to the caller. */
   onAuditEvent?: (event: AuditEvent) => void;
+  /** Optional registry-backed effective service list for an already verified token. */
+  resolveServices?: (token: string, payload: import("./types.js").AgentTokenPayload) => string[];
 };
 
 export class AgentBroker {
@@ -86,12 +88,21 @@ export class AgentBroker {
         now,
       });
       agentId = payload.agentId;
+      let services: string[];
+      try {
+        services = this.options.resolveServices
+          ? this.options.resolveServices(request.agentToken, payload)
+          : payload.services;
+      } catch (error) {
+        const message = error instanceof Error ? error.message.replace(/^E904:\s*/, "") : "agent token is not valid";
+        this.deny({ code: "E904", reason: message, host, method, path, agentId });
+      }
 
       const service = findService(this.options.policy, host);
       if (!service) {
         this.deny({ code: "E902", reason: `no service rule for ${host}`, host, method, path, agentId });
       }
-      if (!payload.services.includes(service.id)) {
+      if (!services.includes(service.id)) {
         this.deny({
           code: "E904",
           reason: `token is not scoped for ${service.id}`,
@@ -191,6 +202,11 @@ export class AgentBroker {
       if ((error as { code?: string }).code?.startsWith("E9")) throw error;
       throw error;
     }
+  }
+
+  /** Append a signed non-secret audit event to the same chain (e.g. access.requested). */
+  recordEvent(type: string, data: Record<string, unknown>): AuditEvent {
+    return this.record(type, data);
   }
 
   /** Append a denial to the audit chain, then throw the matching code. */

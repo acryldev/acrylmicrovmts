@@ -4,6 +4,7 @@
  * callers of this subpath.
  */
 export * from "./index.js";
+export * from "./agents.js";
 export * from "./state.js";
 export * from "./service.js";
 export * from "./vault-store.js";

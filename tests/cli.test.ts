@@ -28,7 +28,9 @@ describe("the command line", () => {
   });
 
   it("lists every command in the help", () => {
-    for (const command of ["serve", "register", "help", "version"]) expect(usage).toMatch(new RegExp(`^  ${command} `, "m"));
+    for (const command of ["up", "uninstall", "mcp", "serve", "register", "help", "version"]) {
+      expect(usage).toMatch(new RegExp(`^  ${command} `, "m"));
+    }
   });
 
   it("still exits 2 and prints usage to stderr with no command", async () => {

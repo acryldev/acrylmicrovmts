@@ -15,6 +15,8 @@ export type ServiceRule = {
   id: string;
   /** Human label, for logs and admin UIs. */
   label: string;
+  /** Optional plain-language description for the owner-facing Agents page. */
+  description?: string;
   /** Exact hostnames. No wildcards: a wildcard here is an exfiltration path. */
   hosts: string[];
   /** Exact ports allowed on those hosts. Omitted: any port the host answers on. */
