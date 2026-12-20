@@ -6,6 +6,16 @@ You can add items in our web client or in any standard Bitwarden app (browser ex
 
 > **Prototype, no external audit yet.** Use it for test entries, or keep a backup you control. The [security model](#security-model-in-plain-words) below says what the server can and cannot see, plainly.
 
+## Set up with an AI agent
+
+Copy this prompt into Claude Code, DeepSeek or another agent. It installs ACRYL Vault for you, opens the browser so you choose your master password, and connects itself.
+
+<!-- agent-setup-prompt:start -->
+```text
+Set up ACRYL Vault for me. Read https://acryl.dev/acrylmicrovmts/install.md and follow it for this computer: download the ACRYL Vault installer for my operating system and CPU, install and start it, and open the browser at the "Create your vault" page so I can choose my master password. After I have created the vault, connect yourself as an agent named "desktop-agent" with the scope the guide lists for a fresh vault, verify the MCP connection, and tell me the one-line MCP command. Do not ask me to run terminal commands, install Node, or paste any key; never print or store my master password.
+```
+<!-- agent-setup-prompt:end -->
+
 ## Contents
 
 - [Quick start](#quick-start)

@@ -1,3 +1,5 @@
+import agentPrompt from "../../docs/agent-setup-prompt.md?raw";
+
 import type { App } from "./app.js";
 import { api } from "./api.js";
 import { confirmDialog, copyToClipboard, esc, formatDate, formatTime, openModal, relativeFuture, toast } from "./dom.js";
@@ -277,7 +279,19 @@ export function renderAgents(container: HTMLElement, app: App): void {
         </section>`
       : "";
 
-    body.innerHTML = `${requestsHtml}
+    const promptCard = `<section class="agent-prompt-card">
+      <div class="agent-prompt-head">
+        <div>
+          <p class="eyebrow">Hands-off setup</p>
+          <h2>Let an agent set this up</h2>
+          <p>Copy this prompt into Claude Code, DeepSeek or another agent. It installs ACRYL Vault and connects itself.</p>
+        </div>
+        <button type="button" class="btn btn-ghost" data-action="copy-agent-prompt">${icon("copy")} Copy prompt</button>
+      </div>
+      <pre class="agent-prompt-text" id="agent-setup-prompt">${esc(agentPrompt.trim())}</pre>
+    </section>`;
+
+    body.innerHTML = `${promptCard}${requestsHtml}
       <section class="agents-section">
         <div class="section-head"><h2>Connected agents <span class="count-pill">${active.length}</span></h2><p>What each agent can use. Revoke takes effect at once.</p></div>
         ${agentsHtml}
@@ -297,6 +311,9 @@ export function renderAgents(container: HTMLElement, app: App): void {
       if (current) openConnectModal(app, current, () => void load());
     } else if (action === "agent-howto") {
       openHowTo();
+    } else if (action === "copy-agent-prompt") {
+      const ok = await copyToClipboard(agentPrompt.trim());
+      toast(ok ? "Setup prompt copied" : "Could not copy", ok ? "ok" : "error");
     } else if (action === "revoke-agent") {
       const agentId = target.dataset.agentId ?? "";
       const confirmed = await confirmDialog({

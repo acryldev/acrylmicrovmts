@@ -46,7 +46,7 @@ export function describeService(service: ServiceRule): string {
 export function serviceBaseUrl(service: ServiceRule): string {
   const host = service.hosts[0] ?? "localhost";
   const port = service.ports?.[0];
-  const scheme = port === 443 ? "https" : "http";
+  const scheme = service.protocol ?? (port === 443 ? "https" : "http");
   return `${scheme}://${host}${port === undefined ? "" : `:${port}`}`;
 }
 
@@ -80,6 +80,16 @@ export function assertPolicyIsSane(policy: BrokerPolicy): void {
     if (ids.has(service.id)) fail("E806", `duplicate service id ${service.id}`);
     ids.add(service.id);
     if (service.hosts.length === 0) fail("E806", `service ${service.id} has no hosts`);
+    if (service.protocol !== undefined && service.protocol !== "http" && service.protocol !== "https") {
+      fail("E806", `service ${service.id}: protocol must be http or https`);
+    }
+    const hasSecret = service.secretId !== undefined;
+    if (hasSecret && (service.secretScope === undefined || service.injectHeader === undefined)) {
+      fail("E806", `service ${service.id}: secretScope and injectHeader are required with secretId`);
+    }
+    if (!hasSecret && (service.secretScope !== undefined || service.injectHeader !== undefined || service.injectPrefix !== undefined)) {
+      fail("E806", `service ${service.id}: secret fields need secretId`);
+    }
     if (service.ports !== undefined) {
       if (service.ports.length === 0 || service.ports.some((port) => !Number.isInteger(port) || port < 1 || port > 65535)) {
         fail("E806", `service ${service.id}: ports must be integers 1 to 65535`);

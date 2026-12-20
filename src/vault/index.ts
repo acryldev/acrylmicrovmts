@@ -22,7 +22,18 @@ export interface ServeOptions
   extends Partial<
     Pick<
       VaultServerOptions,
-      "allowRegistration" | "tls" | "log" | "version" | "webDir" | "brokerStateDir" | "brokerUrl" | "setupFile"
+      | "allowRegistration"
+      | "tls"
+      | "log"
+      | "version"
+      | "webDir"
+      | "brokerStateDir"
+      | "brokerUrl"
+      | "setupFile"
+      | "localFirstRun"
+      | "pairingTokenFile"
+      | "isolation"
+      | "mcpCommand"
     >
   > {
   dataDir: string;
@@ -44,6 +55,10 @@ export async function serveVault(options: ServeOptions): Promise<Server> {
     ...(options.brokerStateDir === undefined ? {} : { brokerStateDir: options.brokerStateDir }),
     ...(options.brokerUrl === undefined ? {} : { brokerUrl: options.brokerUrl }),
     ...(options.setupFile === undefined ? {} : { setupFile: options.setupFile }),
+    ...(options.localFirstRun === undefined ? {} : { localFirstRun: options.localFirstRun }),
+    ...(options.pairingTokenFile === undefined ? {} : { pairingTokenFile: options.pairingTokenFile }),
+    ...(options.isolation === undefined ? {} : { isolation: options.isolation }),
+    ...(options.mcpCommand === undefined ? {} : { mcpCommand: options.mcpCommand }),
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

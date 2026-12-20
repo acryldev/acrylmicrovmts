@@ -198,7 +198,7 @@ The prompt (canonical text; no owner secrets or passwords in it):
 
 Machine-readable install guides live at `https://acryl.dev/acrylmicrovmts/install.md` and
 `https://acryl.dev/acrylmicrovmts/llms.txt` (source files in the repository and synced to the
-site). `install.md` is written for an agent: detect OS/ arch, download the right release asset
+site). `install.md` is written for an agent: detect OS / arch, download the right release asset
 from `https://github.com/acrylblends/11-acryl-vault/releases/latest/download/...`, install and
 launch silently per OS (hdiutil/ditto on macOS, NSIS `/S` on Windows, `dpkg -i` or the portable
 tarball on Linux), open the vault URL in the user's browser, wait for `connection.json` and the

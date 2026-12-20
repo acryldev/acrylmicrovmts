@@ -145,6 +145,8 @@ export function connectAgent(params: {
   services: string[];
   ttlDays?: number;
   now?: Date;
+  /** Shell command that starts the MCP server; default `npx acrylmicrovmts mcp`. */
+  mcpCommand?: string;
 }): { agent: ReturnType<typeof publicAgent>; token: string; oneLine: string } {
   const agentId = params.agentId.trim();
   if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/.test(agentId)) {
@@ -179,7 +181,9 @@ export function connectAgent(params: {
     revokedAt: null,
   };
   upsertAgent(params.stateDir, record);
-  const oneLine = `ACRYL_BROKER_URL='${params.brokerUrl}' ACRYL_AGENT_TOKEN='${token}' npx acrylmicrovmts mcp`;
+  const oneLine = params.mcpCommand?.includes("{{token}}")
+    ? params.mcpCommand.replaceAll("{{token}}", token)
+    : `ACRYL_BROKER_URL='${params.brokerUrl}' ACRYL_AGENT_TOKEN='${token}' ${params.mcpCommand ?? "npx acrylmicrovmts mcp"}`;
   return { agent: publicAgent(record), token, oneLine };
 }
 

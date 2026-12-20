@@ -25,14 +25,16 @@ export type ServiceRule = {
   methods?: ("GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD")[];
   /** Path prefixes allowed. Default: ["/"]. */
   pathPrefixes?: string[];
-  /** Vault secret this service injects. */
-  secretId: string;
+  /** Vault secret this service injects. Absent for a no-secret local health check. */
+  secretId?: string;
   /** Expected `scope` on the stored secret, checked before use. */
-  secretScope: string;
+  secretScope?: string;
   /** Header the credential is written into. */
-  injectHeader: string;
+  injectHeader?: string;
   /** Optional prefix, e.g. "Bearer ". */
   injectPrefix?: string;
+  /** Upstream scheme when the rule is not plain http; defaults to http unless the port is 443. */
+  protocol?: "http" | "https";
   /** Placeholder the agent may send in its own headers; replaced by the broker. */
   placeholder?: string;
   /** Response headers that must never reach the agent. */

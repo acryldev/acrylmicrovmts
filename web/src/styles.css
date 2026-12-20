@@ -1211,6 +1211,49 @@ a {
   font-size: 13px;
 }
 
+.agent-prompt-card {
+  margin-bottom: 22px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+}
+
+.agent-prompt-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.agent-prompt-head h2 {
+  margin: 0 0 3px;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.agent-prompt-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.agent-prompt-text {
+  margin: 0;
+  padding: 11px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ink);
+}
+
 .request-section {
   margin-bottom: 28px;
 }
@@ -2169,6 +2212,9 @@ a {
   .agent-grid,
   .scope-grid {
     grid-template-columns: 1fr;
+  }
+  .agent-prompt-head {
+    flex-direction: column;
   }
   .request-card {
     flex-wrap: wrap;

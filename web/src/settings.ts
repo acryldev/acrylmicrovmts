@@ -92,6 +92,13 @@ export function renderSettings(container: HTMLElement, app: App): void {
         ${illustratedSteps()}
       </section>
 
+      ${app.desktop === undefined ? "" : `<section class="card settings-card wide desktop-isolation-card">
+        <div class="card-head">
+          <div class="card-icon">${icon("shield")}</div>
+          <div><h2>MicroVM isolation: ${app.desktop.mode === "microvm" ? "on" : "off"}</h2><p>${app.desktop.mode === "microvm" ? "Your vault and broker run inside an ACRYL microVM on this computer. Your data stays in this app's data folder." : esc(app.desktop.reason?.trim() || "Your vault and broker run as local services on this computer. Your vault still works the same way.")}</p></div>
+        </div>
+      </section>`}
+
       <section class="card settings-card wide">
         <div class="card-head">
           <div class="card-icon">${icon("download")}</div>

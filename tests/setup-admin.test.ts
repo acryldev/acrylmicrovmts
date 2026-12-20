@@ -153,6 +153,73 @@ describe("first-run setup", () => {
     expect(created.json.message).toMatch(/expired/i);
   });
 
+  it("opens desktop local first-run without a setup code and pairs an agent on loopback", async () => {
+    const dataDir = temp("desktop-vault");
+    const brokerDir = temp("desktop-broker");
+    const keys = initBrokerState(brokerDir, {
+      policyFile: policyFile(brokerDir, [
+        {
+          id: "vault-status",
+          label: "Vault status read",
+          hosts: ["127.0.0.1"],
+          ports: [18443],
+          methods: ["GET"],
+          pathPrefixes: ["/api/alive"],
+          protocol: "https",
+        },
+      ]),
+    });
+    const pairingFile = join(temp("desktop-pairing"), "pairing-token");
+    writeFileSync(pairingFile, "pair-token-123456\n", { mode: 0o600 });
+    const { base } = await startServer({
+      dataDir,
+      setupFile: join(dataDir, "setup.json"),
+      brokerStateDir: brokerDir,
+      brokerUrl: "http://127.0.0.1:14322",
+      allowRegistration: false,
+      localFirstRun: true,
+      pairingTokenFile: pairingFile,
+      isolation: { mode: "process", reason: "MicroVM isolation is off for this test." },
+    });
+    const info = await call(base, "GET", "/api/setup");
+    expect(info.json).toMatchObject({ state: "create", requiresSetupCode: false, brokerPublicKey: keys.brokerEncryption.publicKey });
+    const register = await call(base, "POST", "/identity/accounts/register", {});
+    expect(register.status).toBe(403);
+
+    expect((await call(base, "GET", "/local/status")).status).toBe(401);
+    expect((await call(base, "GET", "/local/status", undefined, "wrong")).status).toBe(401);
+    const pairGet = async (path: string, body?: unknown) => {
+      const response = await fetch(base + path, {
+        method: body === undefined ? "GET" : "POST",
+        headers: { "x-acryl-pairing": "pair-token-123456", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return { status: response.status, json: (await response.json()) as Json };
+    };
+    const before = await pairGet("/local/status");
+    expect(before.json).toEqual({ vaultCreated: false, isolation: { mode: "process", reason: "MicroVM isolation is off for this test." } });
+    const early = await pairGet("/local/agent", { agentId: "desktop-agent" });
+    expect(early.status).toBe(409);
+    expect(early.json.message).toMatch(/create the vault/i);
+
+    const account = await createAccountMaterial({ email: "desktop@example.com", password: "desktop master password", kdf: PBKDF2 });
+    const brokerKey = wrapUserKeyForBroker(account.userKey, keys.brokerEncryption.publicKey);
+    const created = await call(base, "POST", "/api/setup/create", { ...account.registration, brokerKey });
+    expect(created.status).toBe(200);
+    const second = await call(base, "POST", "/api/setup/create", { ...account.registration, brokerKey });
+    expect(second.status).toBe(403);
+    const after = await pairGet("/local/status");
+    expect(after.json.vaultCreated).toBe(true);
+    const paired = await pairGet("/local/agent", { agentId: "desktop-agent" });
+    expect(paired.status).toBe(200);
+    expect(paired.json.agent).toMatchObject({ agentId: "desktop-agent", services: ["vault-status"] });
+    expect(paired.json.oneLine).toContain("ACRYL_AGENT_TOKEN='");
+    expect(paired.json.oneLine).toContain("npx acrylmicrovmts mcp");
+    const agents = JSON.parse(readFileSync(join(brokerDir, "agents.json"), "utf8")) as { agents: Array<{ agentId: string; tokenHash: string }> };
+    expect(agents.agents[0]?.agentId).toBe("desktop-agent");
+    expect(agents.agents[0]?.tokenHash).not.toBe(paired.json.token);
+  });
+
   it("claims an existing account with the setup code, keeps the items and deletes the legacy password file", async () => {
     const dataDir = temp("claim-vault");
     const brokerDir = temp("claim-broker");

@@ -66,6 +66,14 @@ export interface VaultServerOptions {
   dataDir?: string;
   /** One-time setup/claim state file. */
   setupFile?: string;
+  /** Desktop local mode: allow creating the first account without a setup code, then close setup. */
+  localFirstRun?: boolean;
+  /** Desktop local pairing token file (0600); enables /local/status and /local/agent on loopback. */
+  pairingTokenFile?: string;
+  /** Isolation status the desktop app reports through /local/status. */
+  isolation?: { mode: "microvm" | "process"; reason?: string };
+  /** Command shown after the token in the Connect-agent one-liner (desktop app: its bundled MCP entry). */
+  mcpCommand?: string;
 }
 
 class HttpError extends Error {
@@ -85,6 +93,7 @@ interface Ctx {
   params: string[];
   query: URLSearchParams;
   body: Json;
+  req: IncomingMessage;
 }
 type Handler = (ctx: Ctx) => Promise<unknown> | unknown;
 
@@ -537,7 +546,7 @@ export function createVaultServer(options: VaultServerOptions): Server {
       if (!user) return { state: "login" };
       return { state: "claim", requiresSetupCode: true, email: user.email };
     }
-    if (store.listUsers().length === 0 && allowRegistration) {
+    if (store.listUsers().length === 0 && (allowRegistration || options.localFirstRun === true)) {
       return {
         state: "create",
         requiresSetupCode: false,
@@ -550,7 +559,9 @@ export function createVaultServer(options: VaultServerOptions): Server {
   route("POST", "/api/setup/create", async ({ body }) => {
     const state = loadSetup();
     if (state) requireSetupCode(body, "create");
-    else if (store.listUsers().length > 0 || !allowRegistration) throw new HttpError(403, "Setup is not open.");
+    else if (options.localFirstRun === true) {
+      if (store.listUsers().length > 0) throw new HttpError(403, "This vault already has an account.");
+    } else if (store.listUsers().length > 0 || !allowRegistration) throw new HttpError(403, "Setup is not open.");
     const user = await newUserFromBody(body);
     if (brokerPublicKey() !== undefined && user.brokerKey === undefined) {
       throw new HttpError(400, "brokerKey is required for this server.");
@@ -605,6 +616,80 @@ export function createVaultServer(options: VaultServerOptions): Server {
     if (setupFile) consumeSetupState(setupFile);
     return {};
   }, false);
+
+  // ---- desktop local pairing (loopback + 0600 pairing token only) --------------
+
+  const requireLocalPairing = (req: IncomingMessage) => {
+    const file = options.pairingTokenFile;
+    if (file === undefined) throw new HttpError(404, "Local pairing is not enabled.");
+    const isLoopback = (value: string | undefined) => value === "127.0.0.1" || value === "::1" || value === "::ffff:127.0.0.1" || value === "localhost" || value === "[::1]";
+    const remote = req.socket.remoteAddress ?? "";
+    // A loopback-published microVM forward reaches the guest from its gateway, so
+    // also accept a loopback Host header; the pairing token is still required.
+    let hostOk = false;
+    try {
+      hostOk = isLoopback(new URL(`http://${req.headers.host ?? ""}`).hostname);
+    } catch {
+      hostOk = false;
+    }
+    if (!isLoopback(remote) && !hostOk) {
+      throw new HttpError(403, "Local pairing is available on this computer only.");
+    }
+    let expected = "";
+    try {
+      expected = readFileSync(file, "utf8").trim();
+    } catch {
+      throw new HttpError(503, "Local pairing is not ready yet.");
+    }
+    const header = req.headers["x-acryl-pairing"];
+    const given = typeof header === "string" ? header.trim() : "";
+    const a = Buffer.from(given);
+    const b = Buffer.from(expected);
+    if (expected === "" || a.length !== b.length || !timingSafeEqual(a, b)) {
+      throw new HttpError(401, "Pairing token is missing or incorrect.");
+    }
+  };
+
+  if (options.pairingTokenFile !== undefined) {
+    route("GET", "/local/status", ({ req }) => {
+      requireLocalPairing(req);
+      return {
+        vaultCreated: store.listUsers().length > 0,
+        isolation: options.isolation ?? { mode: "process" },
+      };
+    }, false);
+
+    route("POST", "/local/agent", ({ req, body }) => {
+      requireLocalPairing(req);
+      if (!options.brokerStateDir) throw new HttpError(503, "Broker state is not configured.");
+      const users = store.listUsers();
+      if (users.length === 0) {
+        throw new HttpError(409, "Ask the user to create the vault in the browser first.");
+      }
+      const user = users[0]!;
+      const agentId = typeof body.agentId === "string" && body.agentId.trim() !== "" ? body.agentId.trim() : "desktop-agent";
+      let services: string[];
+      if (body.services === undefined) services = ["vault-status"];
+      else if (Array.isArray(body.services) && body.services.every((entry) => typeof entry === "string")) {
+        services = body.services as string[];
+      } else {
+        throw new HttpError(400, "services must be a list of scope ids.");
+      }
+      const ttlDays = typeof body.ttlDays === "number" ? body.ttlDays : undefined;
+      return adminAction(() =>
+        connectAgent({
+          stateDir: options.brokerStateDir!,
+          brokerUrl,
+          vaultId: user.id,
+          agentId,
+          services,
+          ...(ttlDays === undefined ? {} : { ttlDays }),
+          ...(options.mcpCommand === undefined ? {} : { mcpCommand: options.mcpCommand }),
+          now: now(),
+        }),
+      );
+    }, false);
+  }
 
   route("POST", "/api/accounts/broker-key", ({ user, body }) => {
     const brokerKey = brokerKeyFromBody(body);
@@ -840,6 +925,7 @@ export function createVaultServer(options: VaultServerOptions): Server {
         agentId,
         services: body.services as string[],
         ...(ttlDays === undefined ? {} : { ttlDays }),
+        ...(options.mcpCommand === undefined ? {} : { mcpCommand: options.mcpCommand }),
         now: now(),
       }),
     );
@@ -1017,7 +1103,7 @@ export function createVaultServer(options: VaultServerOptions): Server {
       const [, regex, handler, auth] = hit;
       const user = auth ? authenticate(req) : (undefined as unknown as UserRecord);
       const body = req.method === "GET" || req.method === "DELETE" ? {} : await readBody(req);
-      const result = await handler({ user, params: (regex.exec(path) ?? []).slice(1), query: url.searchParams, body });
+      const result = await handler({ user, params: (regex.exec(path) ?? []).slice(1), query: url.searchParams, body, req });
       send(res, 200, result);
       options.log?.(`${req.method} ${path} 200`);
     } catch (error) {

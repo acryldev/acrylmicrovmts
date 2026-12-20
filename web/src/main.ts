@@ -28,9 +28,15 @@ const routeFromPath = (pathname: string): Route => {
 };
 
 const appElement = document.getElementById("app")!;
+const desktopParams = new URLSearchParams(window.location.search);
+const desktopParam = desktopParams.get("desktopIsolation");
+const desktopReason = desktopParams.get("desktopReason")?.trim();
 
 const state: App = {
   session: null,
+  ...(desktopParam === "microvm" || desktopParam === "process"
+    ? { desktop: { mode: desktopParam, ...(desktopReason ? { reason: desktopReason } : {}) } }
+    : {}),
   setup: null,
   route: routeFromPath(window.location.pathname),
   search: "",

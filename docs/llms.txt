@@ -1,0 +1,31 @@
+# ACRYL Vault - agent setup index
+
+Install and connect ACRYL Vault for a user from zero:
+https://acryl.dev/acrylmicrovmts/install.md
+
+Canonical setup prompt (give this to the agent):
+https://raw.githubusercontent.com/acryldev/acrylmicrovmts/main/docs/agent-setup-prompt.md
+
+Desktop app downloads (latest release):
+https://github.com/acrylblends/11-acryl-vault/releases/latest
+
+Assets:
+- macOS Apple Silicon: ACRYL-Vault-mac-arm64.dmg
+- macOS Intel: ACRYL-Vault-mac-x64.dmg
+- Windows x64: ACRYL-Vault-win-x64.exe
+- Linux x64: ACRYL-Vault-linux-x64.deb and ACRYL-Vault-linux-x64.tar.gz
+
+Main documentation:
+https://acryl.dev/acrylmicrovmts
+https://github.com/acryldev/acrylmicrovmts
+
+Agent broker how-to:
+https://github.com/acryldev/acrylmicrovmts/blob/main/docs/agent-broker-how-to.md
+
+Desktop app source:
+https://github.com/acrylblends/11-acryl-vault
+
+Rules:
+- Never read, print, ask for, or store the user's master password.
+- The user creates the vault in the browser; the agent only reads connection.json (0600) from the app-data folder and calls the loopback pairing endpoint.
+- Use only the scopes the install guide lists for a fresh vault unless the user explicitly approves more.

@@ -5,9 +5,11 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  AgentBroker,
   initBrokerState,
   listRequests,
   loadBrokerKeys,
+  mintAgentToken,
   startBrokerService,
   verifyBrokerAudit,
 } from "../src/broker/node.js";
@@ -225,6 +227,51 @@ describe("registered agents and access requests", () => {
     expect(activity.events.some((row) => row.summary === "agent all0e/topbar-timing read Other")).toBe(true);
     expect(activity.events.some((row) => row.summary === "agent all0e/topbar-timing was refused GET /hello")).toBe(true);
     expect(activity.events.some((row) => row.type === "access.requested")).toBe(true);
+  });
+
+  it("serves a no-secret local health scope without opening the vault", async () => {
+    const stateDir = temp("nosecret-broker");
+    const keys = initBrokerState(stateDir, {});
+    let resolved = false;
+    const broker = new AgentBroker({
+      tokenPublicKey: keys.orchestrator.publicKey,
+      auditSigner: keys.audit,
+      store: {
+        resolve: async () => {
+          resolved = true;
+          throw new Error("the vault must not be opened for a no-secret scope");
+        },
+      },
+      policy: {
+        services: [
+          {
+            id: "vault-status",
+            label: "Vault status read",
+            hosts: ["127.0.0.1"],
+            ports: [18443],
+            methods: ["GET"],
+            pathPrefixes: ["/api/alive"],
+            protocol: "https",
+          },
+        ],
+      },
+      fetch: async (url, init) => ({
+        status: 200,
+        headers: { "content-type": "application/json" },
+        text: JSON.stringify({ url, auth: init.headers.authorization ?? null }),
+      }),
+    });
+    const token = mintAgentToken({
+      agentId: "desktop-agent",
+      vaultId: "owner",
+      services: ["vault-status"],
+      signer: keys.orchestrator,
+    }).token;
+    const result = await broker.handle({ url: "https://127.0.0.1:18443/api/alive", method: "GET", agentToken: token });
+    expect(result.status).toBe(200);
+    expect(result.decision).toMatchObject({ serviceId: "vault-status", injected: false });
+    expect(JSON.parse(result.body).auth).toBeNull();
+    expect(resolved).toBe(false);
   });
 
   it("serves MCP tools over the broker", async () => {

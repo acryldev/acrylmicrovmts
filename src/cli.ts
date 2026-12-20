@@ -150,6 +150,11 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = cons
       "tls-cert": { type: "string" },
       "tls-key": { type: "string" },
       "no-registration": { type: "boolean", default: false },
+      "local-first-run": { type: "boolean", default: false },
+      "pairing-token-file": { type: "string" },
+      isolation: { type: "string" },
+      "isolation-reason": { type: "string" },
+      "mcp-command": { type: "string" },
       verbose: { type: "boolean", default: false },
       quiet: { type: "boolean", default: false },
       server: { type: "string" },
@@ -180,6 +185,17 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = cons
       ...(brokerStateDir === undefined ? {} : { brokerStateDir }),
       brokerUrl,
       ...(setupFile === undefined ? {} : { setupFile }),
+      ...(values["local-first-run"] ? { localFirstRun: true } : {}),
+      ...(values["pairing-token-file"] === undefined ? {} : { pairingTokenFile: values["pairing-token-file"] }),
+      ...(values.isolation === "microvm" || values.isolation === "process"
+        ? {
+            isolation: {
+              mode: values.isolation,
+              ...(values["isolation-reason"] === undefined ? {} : { reason: values["isolation-reason"] }),
+            },
+          }
+        : {}),
+      ...(values["mcp-command"] === undefined ? {} : { mcpCommand: values["mcp-command"] }),
     });
     const scheme = cert ? "https" : "http";
     const url = `${scheme}://${values.host}:${Number(values.port)}`;

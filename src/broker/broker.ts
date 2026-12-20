@@ -126,22 +126,24 @@ export class AgentBroker {
         });
       }
 
-      let secret: string;
-      try {
-        secret = await this.options.store.resolve({
-          vaultId: payload.vaultId,
-          secretId: service.secretId,
-          expectedScope: service.secretScope,
-        });
-      } catch {
-        this.deny({
-          code: "E906",
-          reason: "credential unavailable",
-          host,
-          method,
-          path,
-          agentId,
-        });
+      let secret: string | undefined;
+      if (service.secretId !== undefined) {
+        try {
+          secret = await this.options.store.resolve({
+            vaultId: payload.vaultId,
+            secretId: service.secretId,
+            expectedScope: service.secretScope ?? "",
+          });
+        } catch {
+          this.deny({
+            code: "E906",
+            reason: "credential unavailable",
+            host,
+            method,
+            path,
+            agentId,
+          });
+        }
       }
 
       const headers = { ...(request.headers ?? {}) };
@@ -150,7 +152,9 @@ export class AgentBroker {
       for (const [name, value] of Object.entries(headers)) {
         if (service.placeholder && value === service.placeholder) delete headers[name];
       }
-      headers[service.injectHeader] = `${service.injectPrefix ?? ""}${secret}`;
+      if (secret !== undefined && service.injectHeader !== undefined) {
+        headers[service.injectHeader] = `${service.injectPrefix ?? ""}${secret}`;
+      }
 
       let upstream: Awaited<ReturnType<FetchLike>>;
       try {
@@ -171,12 +175,12 @@ export class AgentBroker {
         if (!strip.has(name.toLowerCase())) responseHeaders[name] = value;
       }
 
-      const body = redact(upstream.text, secret, service.placeholder);
+      const body = redact(upstream.text, secret ?? "", service.placeholder);
 
       const audit = this.record("secret.used", {
         agentId,
         serviceId: service.id,
-        secretId: service.secretId,
+        secretId: service.secretId ?? null,
         host,
         method,
         path,
@@ -194,7 +198,7 @@ export class AgentBroker {
           host,
           method,
           path,
-          injected: true,
+          injected: secret !== undefined,
           auditHash: eventHash(audit),
         },
       };

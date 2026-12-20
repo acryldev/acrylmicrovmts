@@ -27,12 +27,13 @@
     "demo:broker": "tsx examples/agent-broker.ts",
     "demo:web": "npm run build && vite demo --port 4173 --strictPort",
     "build:demo": "npm run build && vite build demo --outDir ../dist-demo --emptyOutDir",
-    "check": "npm run typecheck && npm run build && npm run test",
+    "check": "node scripts/verify-agent-prompt.mjs && npm run typecheck && npm run test && npm run build",
     "serve": "tsx src/cli.ts serve",
     "proof:bw": "npm run build && node scripts/bw-cli-proof.mjs",
     "proof:two-logins": "npm run build && node scripts/two-logins-proof.mjs",
     "build:web": "vite build --config vite.web.config.ts",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "verify:agent-prompt": "node scripts/verify-agent-prompt.mjs"
   },
   "dependencies": {
     "@noble/hashes": "^1.8.0",
@@ -70,6 +71,10 @@
     "./broker": {
       "types": "./dist/broker/node.d.ts",
       "import": "./dist/broker/node.js"
+    },
+    "./mcp": {
+      "types": "./dist/mcp.d.ts",
+      "import": "./dist/mcp.js"
     }
   },
   "files": [
