@@ -330,13 +330,17 @@ get a real management page and an MCP server; install and uninstall are one comm
   `vault/setup.json`; the claim envelope holds the existing user key wrapped under the setup code,
   recovered through `brokerKey`. The live claim was prepared with the legacy master-password file
   listed for deletion on success. The code itself is handed over privately and is not recorded in
-  this ledger or any state log. The owner claim and new-password login are pending owner action;
-  after success the server deletes the legacy file and all 32 items remain in place.
+  this ledger or any state log. The owner claimed the vault on 2026-12-20 at 22:2x CET and sees all
+  32 items; the server deleted the legacy master-password file, `vault/setup.json` is absent,
+  `/api/setup` returns `state: login`, and `POST /api/setup/claim/start` answers 403 "Setup is not
+  open." No owner password was requested or used for this verification.
 - **Backup:** before any live change, the whole state directory was copied to
   `/home/z370n/_testfield/acrylmicrovmts-live-state-backup-2026-12-20` (0700, contents 0700/0600)
   and restored in a throwaway instance with the new code: all 32 items decrypted and the broker
-  resolved `coolify-api-token`. The backup stays in place until the owner has claimed and logged
-  in.
+  resolved `coolify-api-token`. After the owner claimed and saw all 32 items, post-claim checks
+  passed (legacy password file gone, setup closed, broker still resolves `coolify-api-token`,
+  broker health ok, audit verifies 4 events, both services active and loopback only, Tailscale
+  serve unchanged); the backup was then deleted and is gone.
 - **Proof on z370n:** fresh throwaway home with instance `s3proof`, ports 28123/28124 and a
   synthetic echo policy/upstream. `npx <packed tarball> acrylmicrovmts up` took 3.3s; Playwright
   created the vault in 6.2s, saved the first item in 0.3s, the official Bitwarden CLI synced both
@@ -350,8 +354,8 @@ get a real management page and an MCP server; install and uninstall are one comm
   icon) buttons with tooltips and aria-labels; the Agents subtitle reads "What each agent can use.
   Revoke takes effect at once."; screenshots and the user guide were refreshed. The user guide is
   `docs/user-guide.md`, with all screenshots under `docs/assets/vault/`.
-- **Next:** the owner claims the live vault with the one-time code and logs in (and checks the
-  Bitwarden browser extension with the server URL); if a claim code expires, rerunning
-  `npx acrylmicrovmts up` on the same home generates a fresh 30-minute code. Broader agent rules
-  for imported scopes and an off-host audit/backup policy remain future work; there is no policy
-  editor in the web client yet.
+- **Next:** the owner has claimed the live vault and logged in; checking the Bitwarden browser
+  extension with the server URL remains the next compatibility check. If a future claim code
+  expires, rerunning `npx acrylmicrovmts up` on the same home generates a fresh 30-minute code.
+  Broader agent rules for imported scopes and an off-host audit/backup policy remain future work;
+  there is no policy editor in the web client yet.
