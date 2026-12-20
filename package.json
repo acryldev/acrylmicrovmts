@@ -27,11 +27,12 @@
     "demo:broker": "tsx examples/agent-broker.ts",
     "demo:web": "npm run build && vite demo --port 4173 --strictPort",
     "build:demo": "npm run build && vite build demo --outDir ../dist-demo --emptyOutDir",
-    "check": "npm run typecheck && npm run test && npm run build",
+    "check": "npm run typecheck && npm run build && npm run test",
     "serve": "tsx src/cli.ts serve",
     "proof:bw": "npm run build && node scripts/bw-cli-proof.mjs",
     "proof:two-logins": "npm run build && node scripts/two-logins-proof.mjs",
-    "build:web": "vite build --config vite.web.config.ts"
+    "build:web": "vite build --config vite.web.config.ts",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
     "@noble/hashes": "^1.8.0",
