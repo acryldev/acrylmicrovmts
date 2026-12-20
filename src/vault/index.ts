@@ -10,6 +10,7 @@ import { loadServerSecrets } from "./secrets.js";
 import { FileVaultStore } from "./store.js";
 
 export * from "./account-kit.js";
+export * from "./broker-key.js";
 export * from "./client.js";
 export * from "./secrets.js";
 export * from "./server.js";

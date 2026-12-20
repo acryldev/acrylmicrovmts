@@ -64,6 +64,10 @@
     "./vault": {
       "types": "./dist/vault/index.d.ts",
       "import": "./dist/vault/index.js"
+    },
+    "./broker": {
+      "types": "./dist/broker/node.d.ts",
+      "import": "./dist/broker/node.js"
     }
   },
   "files": [

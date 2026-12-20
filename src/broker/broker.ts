@@ -14,7 +14,7 @@
  * body, it is replaced. Error messages never carry the secret either.
  */
 
-import { appendAuditEvent, eventHash, type AuditEvent } from "../audit.js";
+import { appendAuditEvent, eventHash, verifyAuditLog, type AuditEvent } from "../audit.js";
 import { fail } from "../errors.js";
 import type { Signer } from "../crypto.js";
 import { assertAllowed, assertPolicyIsSane, findService } from "./policy.js";
@@ -40,6 +40,10 @@ export type BrokerOptions = {
   now?: () => Date;
   /** Requests larger than this are refused outright. */
   maxBodyBytes?: number;
+  /** Audit records already persisted by a previous process; verified and continued. */
+  initialAuditLog?: readonly AuditEvent[];
+  /** Called for each new audit record before it is returned to the caller. */
+  onAuditEvent?: (event: AuditEvent) => void;
 };
 
 export class AgentBroker {
@@ -48,6 +52,12 @@ export class AgentBroker {
 
   constructor(options: BrokerOptions) {
     assertPolicyIsSane(options.policy);
+    const initial = [...(options.initialAuditLog ?? [])];
+    if (initial.length > 0) {
+      const verdict = verifyAuditLog({ events: initial, allowedAuthors: [options.auditSigner.publicKey] });
+      if (!verdict.ok) throw new Error(`initial audit log is invalid at index ${verdict.index}: ${verdict.reason}`);
+    }
+    this.auditChain.push(...initial);
     this.options = options;
   }
 
@@ -62,6 +72,7 @@ export class AgentBroker {
     const url = parseUrl(request.url);
     const host = url.hostname.toLowerCase();
     const path = url.pathname || "/";
+    const port = url.port === "" ? (url.protocol === "https:" ? 443 : 80) : Number(url.port);
 
     if (request.body && request.body.length > (this.options.maxBodyBytes ?? 2_000_000)) {
       this.deny({ code: "E901", reason: "body too large", host, method, path });
@@ -92,7 +103,7 @@ export class AgentBroker {
       }
 
       try {
-        assertAllowed({ service, method, pathname: path });
+        assertAllowed({ service, method, pathname: path, port });
       } catch (error) {
         this.deny({
           code: (error as { code?: string }).code === "E903" ? "E903" : "E901",
@@ -210,6 +221,7 @@ export class AgentBroker {
       data,
       signer: this.options.auditSigner,
     });
+    this.options.onAuditEvent?.(event);
     this.auditChain.push(event);
     return event;
   }

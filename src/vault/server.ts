@@ -409,6 +409,14 @@ export function createVaultServer(options: VaultServerOptions): Server {
     return { opaqueRecord: opaque.registrationRecord, opaqueKey: opaque.key };
   };
 
+  const brokerKeyFromBody = (body: Json): string | undefined => {
+    if (body.brokerKey === undefined) return undefined;
+    if (typeof body.brokerKey !== "string" || body.brokerKey.length === 0 || body.brokerKey.length > 4096 || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.brokerKey)) {
+      throw new HttpError(400, "brokerKey must be a base64 string produced by the client.");
+    }
+    return body.brokerKey;
+  };
+
   const register: Handler = async ({ body }) => {
     if (!allowRegistration) throw new HttpError(403, "Registration is disabled on this server.");
     const email = requireString(body, "email", 256).trim().toLowerCase();
@@ -420,9 +428,11 @@ export function createVaultServer(options: VaultServerOptions): Server {
     }
     const kdf = kdfFromBody(body);
     const opaque = opaqueFromBody(body);
+    const brokerKey = brokerKeyFromBody(body);
     const at = now().toISOString();
     const user: UserRecord = {
       ...opaque,
+      ...(brokerKey === undefined ? {} : { brokerKey }),
       id: randomUUID(),
       email,
       name: typeof body.name === "string" ? body.name.slice(0, 256) : null,
@@ -442,6 +452,13 @@ export function createVaultServer(options: VaultServerOptions): Server {
   };
   route("POST", "/identity/accounts/register", register, false);
   route("POST", "/api/accounts/register", register, false);
+
+  route("POST", "/api/accounts/broker-key", ({ user, body }) => {
+    const brokerKey = brokerKeyFromBody(body);
+    if (brokerKey === undefined) throw new HttpError(400, "brokerKey is required.");
+    store.updateUser({ ...user, brokerKey, revisionDate: now().toISOString() });
+    return {};
+  });
 
   // ---- OPAQUE login for our own clients (spec 001, P2) --------------------------
   // The server learns nothing about the password; the client ends with the export key

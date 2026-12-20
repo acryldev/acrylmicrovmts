@@ -33,6 +33,7 @@ import {
   wrapUserKeyWithExportKey,
   type StretchedKey,
 } from "./account-kit.js";
+import { wrapUserKeyForBroker } from "./broker-key.js";
 import type { KdfSettings } from "./store.js";
 
 export class VaultClientError extends Error {
@@ -91,14 +92,16 @@ async function opaqueRegistration(conn: VaultConnection, email: string, password
  * client (OPAQUE) can log in to. Returns the OPAQUE server key to pin for later logins.
  */
 export async function createVaultAccount(
-  params: VaultConnection & { email: string; password: string; name?: string; kdf?: KdfSettings },
+  params: VaultConnection & { email: string; password: string; name?: string; kdf?: KdfSettings; brokerPublicKey?: string },
 ): Promise<{ serverKey: string }> {
   const email = normalizeEmail(params.email);
   const account = await createAccountMaterial({ email, password: params.password, name: params.name, kdf: params.kdf });
   const opaque = await opaqueRegistration(params, email, params.password);
+  const brokerKey = params.brokerPublicKey === undefined ? undefined : wrapUserKeyForBroker(account.userKey, params.brokerPublicKey);
   await call(params, "POST", "/identity/accounts/register", {
     ...account.registration,
     opaque: { registrationRecord: opaque.registrationRecord, key: wrapUserKeyWithExportKey(account.userKey, opaque.exportKey) },
+    ...(brokerKey === undefined ? {} : { brokerKey }),
   });
   return { serverKey: opaque.serverKey };
 }
@@ -145,6 +148,8 @@ export interface NewLogin {
   uri?: string;
   notes?: string;
   folderId?: string;
+  /** Custom text fields stored encrypted with the login, such as `broker_scope`. */
+  fields?: Array<{ name: string; value: string; type?: number }>;
 }
 
 export class VaultSession {
@@ -198,8 +203,29 @@ export class VaultSession {
         totp: null,
         uris: item.uri === undefined ? null : [{ uri: enc(item.uri), match: null }],
       },
+      fields:
+        item.fields === undefined
+          ? null
+          : item.fields.map((field) => ({ type: field.type ?? 0, name: enc(field.name), value: enc(field.value) })),
     });
     return this.open(created);
+  }
+
+  /** Re-wrap the user key for the broker at enrollment. */
+  async enrollBroker(brokerPublicKey: string): Promise<void> {
+    await this.api("POST", "/api/accounts/broker-key", { brokerKey: wrapUserKeyForBroker(this.userKey, brokerPublicKey) });
+  }
+
+  /** Change a login item's password, keeping every other encrypted field as it is. */
+  async updateLoginPassword(id: string, password: string): Promise<VaultItem> {
+    const cipher = await this.api("GET", `/api/ciphers/${id}`);
+    const login = cipher.login as Json | null;
+    if (!login) throw new VaultClientError(400, "Item is not a login.");
+    const updated = await this.api("PUT", `/api/ciphers/${id}`, {
+      ...cipher,
+      login: { ...login, password: encryptString(password, splitUserKey(this.userKey)) },
+    });
+    return this.open(updated);
   }
 
   async deleteItem(id: string): Promise<void> {
@@ -229,12 +255,7 @@ export class VaultSession {
   }
 
   private open(cipher: Json): VaultItem {
-    // A cipher with its own key encrypts its fields under that key; the key is under the user key.
-    const key =
-      typeof cipher.key === "string"
-        ? splitUserKey(decryptString(cipher.key, splitUserKey(this.userKey)))
-        : splitUserKey(this.userKey);
-    const data = decryptDeep(cipher, key) as Json;
+    const data = decryptCipherData(cipher, this.userKey);
     const login = data.login as Json | null;
     return {
       id: String(cipher.id),
@@ -253,6 +274,15 @@ export class VaultSession {
         : undefined,
     };
   }
+}
+
+/** Decrypt one cipher's data with the account user key (a cipher with its own key uses that under the user key). */
+export function decryptCipherData(cipher: Record<string, unknown>, userKey: Buffer): Json {
+  const key =
+    typeof cipher.key === "string"
+      ? splitUserKey(decryptString(cipher.key, splitUserKey(userKey)))
+      : splitUserKey(userKey);
+  return decryptDeep(cipher, key) as Json;
 }
 
 const ENC_STRING_2 = /^2\.[A-Za-z0-9+/=]+\|[A-Za-z0-9+/=]+\|[A-Za-z0-9+/=]+$/;

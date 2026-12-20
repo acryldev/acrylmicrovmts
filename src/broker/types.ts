@@ -17,6 +17,8 @@ export type ServiceRule = {
   label: string;
   /** Exact hostnames. No wildcards: a wildcard here is an exfiltration path. */
   hosts: string[];
+  /** Exact ports allowed on those hosts. Omitted: any port the host answers on. */
+  ports?: number[];
   /** Methods allowed. Default: GET. */
   methods?: ("GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD")[];
   /** Path prefixes allowed. Default: ["/"]. */

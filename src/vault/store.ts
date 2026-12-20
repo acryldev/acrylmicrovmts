@@ -42,6 +42,8 @@ export interface UserRecord extends KdfSettings {
   opaqueRecord?: string;
   /** The same user key, as an EncString under a key derived from the OPAQUE export key. */
   opaqueKey?: string;
+  /** The same user key wrapped for the broker public key at enrollment; opaque to the server. */
+  brokerKey?: string;
   publicKey: string;
   /** The RSA private key, as an EncString under the user key. */
   encryptedPrivateKey: string;

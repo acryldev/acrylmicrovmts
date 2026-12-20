@@ -13,10 +13,19 @@
 
 import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import { DEFAULT_KDF, createVaultAccount, serveVault } from "./vault/index.js";
+import {
+  initBrokerState,
+  loadBrokerKeys,
+  loadBrokerPolicy,
+  startBrokerService,
+  verifyBrokerAudit,
+} from "./broker/node.js";
+import { mintAgentToken } from "./broker/token.js";
+import { DEFAULT_KDF, createVaultAccount, loginVault, serveVault } from "./vault/index.js";
 
 const require = createRequire(import.meta.url);
 const { version } = require("../package.json") as { version: string };
@@ -32,6 +41,16 @@ commands:
                 [--no-registration]  [--verbose]  [--quiet]
   register    create an account on a running server
                 --server URL  --email ADDRESS  [--kdf argon2id|pbkdf2]
+                [--broker-state DIR]  wrap the user key for that broker at enrollment
+                (password: $ACRYLMICROVMTS_PASSWORD or the first line of stdin)
+  broker      run and manage the agent credential broker
+                init --state DIR [--policy FILE]
+                enroll --server URL --email ADDRESS --broker-state DIR
+                import --server URL --email ADDRESS --secret NAME --scope SCOPE
+                       --source FILE [--field FIELD]
+                token --state DIR --agent ID --vault-id ID --services LIST [--ttl SECONDS]
+                serve --state DIR --vault-data DIR [--host 127.0.0.1] [--port 14322]
+                verify-audit --state DIR
                 (password: $ACRYLMICROVMTS_PASSWORD or the first line of stdin)
   help        show this help (also --help, -h)
   version     print the version (also --version, -v)
@@ -102,6 +121,7 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = cons
   }
 
   const [command, ...rest] = argv;
+  if (command === "broker") return await brokerMain(rest, io);
   const { values } = parseArgs({
     args: rest,
     options: {
@@ -116,6 +136,7 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = cons
       server: { type: "string" },
       email: { type: "string" },
       kdf: { type: "string", default: "argon2id" },
+      "broker-state": { type: "string" },
     },
   });
 
@@ -156,17 +177,187 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = cons
     const password = await readPassword();
     if (password.length < 8) throw new Error("the master password needs at least 8 characters");
     if (values.kdf !== "argon2id" && values.kdf !== "pbkdf2") throw new Error("--kdf is argon2id or pbkdf2");
+    const brokerPublicKey =
+      values["broker-state"] === undefined
+        ? undefined
+        : loadBrokerKeys(values["broker-state"]).brokerEncryption.publicKey;
     const { serverKey } = await createVaultAccount({
       server: values.server,
       email: values.email,
       password,
       kdf: values.kdf === "pbkdf2" ? { kdf: 0, kdfIterations: 600_000, kdfMemory: null, kdfParallelism: null } : DEFAULT_KDF,
+      ...(brokerPublicKey === undefined ? {} : { brokerPublicKey }),
     });
-    io.out(`account created for ${values.email} (Bitwarden apps and OPAQUE)\nOPAQUE server key to pin: ${serverKey}`);
+    io.out(
+      `account created for ${values.email} (Bitwarden apps and OPAQUE)${brokerPublicKey === undefined ? "" : ", broker enrolled"}\nOPAQUE server key to pin: ${serverKey}`,
+    );
     return 0;
   }
 
   io.err(usage);
+  return 2;
+}
+
+
+const brokerUsage = `usage: acrylmicrovmts broker <command> [options]
+
+commands:
+  init          create broker keys and optionally copy a policy
+                  --state DIR  [--policy FILE]
+  enroll        wrap an existing vault account's user key for the broker
+                  --server URL --email ADDRESS --broker-state DIR
+  import        encrypt a credential from a local file into a vault login item
+                  --server URL --email ADDRESS --secret NAME --scope SCOPE
+                  --source FILE [--field FIELD]
+  token         mint a short-lived agent token
+                  --state DIR --agent ID --vault-id ID --services LIST [--ttl SECONDS]
+  serve         run the loopback broker service
+                  --state DIR --vault-data DIR [--host 127.0.0.1] [--port 14322]
+  verify-audit  verify the signed audit log offline
+                  --state DIR
+
+The broker binds 127.0.0.1 only. Credentials are never printed.`;
+
+async function brokerMain(args: string[], io: Io): Promise<number> {
+  if (args.includes("--help") || args.includes("-h") || args.length === 0) {
+    io.out(brokerUsage);
+    return args.length === 0 ? 2 : 0;
+  }
+  const [subcommand, ...rest] = args;
+  const { values } = parseArgs({
+    args: rest,
+    options: {
+      state: { type: "string" },
+      policy: { type: "string" },
+      server: { type: "string" },
+      email: { type: "string" },
+      "broker-state": { type: "string" },
+      secret: { type: "string" },
+      scope: { type: "string" },
+      source: { type: "string" },
+      field: { type: "string" },
+      agent: { type: "string" },
+      "vault-id": { type: "string" },
+      services: { type: "string" },
+      ttl: { type: "string", default: "300" },
+      "vault-data": { type: "string" },
+      host: { type: "string", default: "127.0.0.1" },
+      port: { type: "string", default: "14322" },
+    },
+  });
+
+  if (subcommand === "init") {
+    if (!values.state) throw new Error("--state is required");
+    const keys = initBrokerState(values.state, values.policy === undefined ? {} : { policyFile: values.policy });
+    io.out(`broker state initialized at ${values.state}`);
+    io.out(`broker public key: ${keys.brokerEncryption.publicKey}`);
+    return 0;
+  }
+
+  if (subcommand === "enroll") {
+    if (!values.server || !values.email || !values["broker-state"]) {
+      throw new Error("--server, --email and --broker-state are required");
+    }
+    const brokerPublicKey = loadBrokerKeys(values["broker-state"]).brokerEncryption.publicKey;
+    const password = await readPassword();
+    if (password.length < 8) throw new Error("the master password needs at least 8 characters");
+    const session = await loginVault({ server: values.server, email: values.email, password });
+    await session.enrollBroker(brokerPublicKey);
+    io.out(`broker enrolled for ${values.email}`);
+    return 0;
+  }
+
+  if (subcommand === "import") {
+    if (!values.server || !values.email || !values.secret || !values.scope || !values.source) {
+      throw new Error("--server, --email, --secret, --scope and --source are required");
+    }
+    const password = await readPassword();
+    if (password.length < 8) throw new Error("the master password needs at least 8 characters");
+    const raw = readFileSync(values.source, "utf8");
+    let credential: string;
+    if (values.field !== undefined) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw) as unknown;
+      } catch {
+        throw new Error(`--field needs a JSON source file: ${values.source}`);
+      }
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        throw new Error(`--field needs a JSON object in ${values.source}`);
+      }
+      const value = (parsed as Record<string, unknown>)[values.field];
+      if (typeof value !== "string" || value.length === 0) {
+        throw new Error(`field ${values.field} is missing or empty in ${values.source}`);
+      }
+      credential = value;
+    } else {
+      credential = raw.trim();
+      if (credential.length === 0) throw new Error(`source file is empty: ${values.source}`);
+    }
+    const session = await loginVault({ server: values.server, email: values.email, password });
+    const item = await session.createLogin({
+      name: values.secret,
+      password: credential,
+      fields: [{ name: "broker_scope", value: values.scope }],
+    });
+    io.out(`imported ${values.secret} for ${values.scope} (item ${item.id})`);
+    return 0;
+  }
+
+  if (subcommand === "token") {
+    if (!values.state || !values.agent || !values["vault-id"] || !values.services) {
+      throw new Error("--state, --agent, --vault-id and --services are required");
+    }
+    const keys = loadBrokerKeys(values.state);
+    const services = values.services
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter((entry) => entry !== "");
+    if (services.length === 0) throw new Error("--services needs at least one service id");
+    const ttl = Number(values.ttl);
+    if (!Number.isFinite(ttl) || ttl <= 0) throw new Error("--ttl must be a positive number of seconds");
+    const { token } = mintAgentToken({
+      agentId: values.agent,
+      vaultId: values["vault-id"],
+      services,
+      signer: { publicKey: keys.orchestrator.publicKey, privateKey: keys.orchestrator.privateKey },
+      ttlMs: ttl * 1000,
+    });
+    io.out(token);
+    return 0;
+  }
+
+  if (subcommand === "serve") {
+    if (!values.state || !values["vault-data"]) throw new Error("--state and --vault-data are required");
+    if (values.host !== "127.0.0.1") throw new Error("the broker binds 127.0.0.1 only");
+    loadBrokerPolicy(values.state);
+    const service = await startBrokerService({
+      stateDir: values.state,
+      vaultFile: join(values["vault-data"], "vault.json"),
+      host: values.host,
+      port: Number(values.port),
+    });
+    io.out(`broker listening on ${service.url} (state: ${values.state})`);
+    const stop = () => {
+      void service.close().then(() => process.exit(0));
+    };
+    process.on("SIGINT", stop);
+    process.on("SIGTERM", stop);
+    return -1;
+  }
+
+  if (subcommand === "verify-audit") {
+    if (!values.state) throw new Error("--state is required");
+    const { events, verdict } = verifyBrokerAudit(values.state);
+    if (verdict.ok) {
+      io.out(`audit ok: ${events} event${events === 1 ? "" : "s"}`);
+      return 0;
+    }
+    io.err(`audit invalid at index ${verdict.index}: ${verdict.reason}`);
+    return 1;
+  }
+
+  io.err(brokerUsage);
   return 2;
 }
 
