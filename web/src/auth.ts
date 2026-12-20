@@ -4,10 +4,11 @@ import { icon, logo } from "./icons.js";
 import { ApiError } from "./api.js";
 import { VaultSession, type SetupInfo } from "./session.js";
 
-function setupMode(setup: SetupInfo | null): "create" | "claim" | "login" {
+function setupMode(setup: SetupInfo | null): "create" | "claim" | "login" | "expired" {
   if (!setup) return "login";
   if (setup.state === "create") return "create";
   if (setup.state === "claim") return "claim";
+  if (setup.state === "expired") return "expired";
   return "login";
 }
 
@@ -58,6 +59,23 @@ function artPanel(): string {
 
 export function renderAuth(container: HTMLElement, app: App): void {
   const mode = setupMode(app.setup);
+  if (mode === "expired") {
+    container.innerHTML = `<div class="auth-page">
+      ${artPanel()}
+      <div class="auth-panel">
+        <div class="auth-panel-top">${themeButton()}</div>
+        <div class="auth-card">
+          <div class="auth-card-brand">${logo(30)}<span>ACRYL Vault</span></div>
+          <p class="eyebrow">One-time setup</p>
+          <h1>Setup code expired</h1>
+          <p class="auth-intro">This one-time setup code has expired or was already used. Run the install command again to generate a fresh 30-minute code.</p>
+          <pre class="code-block">npx acrylmicrovmts up</pre>
+        </div>
+        <p class="auth-foot">${icon("lock")} Zero-knowledge: your master password and items never leave this browser.</p>
+      </div>
+    </div>`;
+    return;
+  }
   const savedEmail = (() => {
     try {
       return localStorage.getItem("acryl-vault-email") ?? "";

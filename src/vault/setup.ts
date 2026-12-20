@@ -25,8 +25,16 @@ export interface SetupState {
   mode: SetupMode;
   codeHash: string;
   createdAt: string;
+  expiresAt: string;
   claim?: { userId: string; key: string };
   removeAfterClaim?: string[];
+}
+
+export const SETUP_CODE_TTL_MS = 30 * 60 * 1000;
+
+export function setupIsExpired(state: Pick<SetupState, "expiresAt">, now = new Date()): boolean {
+  const expiresAt = Date.parse(state.expiresAt);
+  return !Number.isFinite(expiresAt) || expiresAt <= now.getTime();
 }
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -81,7 +89,8 @@ export function readSetupState(file: string): SetupState | undefined {
     parsed === null ||
     (parsed as { version?: unknown }).version !== 1 ||
     ((parsed as { mode?: unknown }).mode !== "create" && (parsed as { mode?: unknown }).mode !== "claim") ||
-    typeof (parsed as { codeHash?: unknown }).codeHash !== "string"
+    typeof (parsed as { codeHash?: unknown }).codeHash !== "string" ||
+    typeof (parsed as { expiresAt?: unknown }).expiresAt !== "string"
   ) {
     throw new Error(`setup state at ${file} is invalid`);
   }
@@ -101,7 +110,10 @@ export function writeSetupState(file: string, state: SetupState): void {
   renameSync(temp, file);
 }
 
-export function createSetupState(file: string, params: { code: string; mode: "create"; now?: Date }): SetupState;
+export function createSetupState(
+  file: string,
+  params: { code: string; mode: "create"; now?: Date; ttlMs?: number },
+): SetupState;
 export function createSetupState(
   file: string,
   params: {
@@ -111,19 +123,30 @@ export function createSetupState(
     userKey: Buffer;
     removeAfterClaim?: string[];
     now?: Date;
+    ttlMs?: number;
   },
 ): SetupState;
 export function createSetupState(
   file: string,
   params:
-    | { code: string; mode: "create"; now?: Date }
-    | { code: string; mode: "claim"; userId: string; userKey: Buffer; removeAfterClaim?: string[]; now?: Date },
+    | { code: string; mode: "create"; now?: Date; ttlMs?: number }
+    | {
+        code: string;
+        mode: "claim";
+        userId: string;
+        userKey: Buffer;
+        removeAfterClaim?: string[];
+        now?: Date;
+        ttlMs?: number;
+      },
 ): SetupState {
+  const now = params.now ?? new Date();
   const state: SetupState = {
     version: 1,
     mode: params.mode,
     codeHash: hashSetupCode(params.code),
-    createdAt: (params.now ?? new Date()).toISOString(),
+    createdAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + (params.ttlMs ?? SETUP_CODE_TTL_MS)).toISOString(),
     ...(params.mode === "claim"
       ? {
           claim: { userId: params.userId, key: wrapClaimUserKey(params.userKey, params.code) },

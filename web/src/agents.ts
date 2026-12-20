@@ -279,7 +279,7 @@ export function renderAgents(container: HTMLElement, app: App): void {
 
     body.innerHTML = `${requestsHtml}
       <section class="agents-section">
-        <div class="section-head"><h2>Connected agents <span class="count-pill">${active.length}</span></h2><p>Scopes in plain words, last use, and a revoke button that works immediately.</p></div>
+        <div class="section-head"><h2>Connected agents <span class="count-pill">${active.length}</span></h2><p>What each agent can use. Revoke takes effect at once.</p></div>
         ${agentsHtml}
       </section>
       ${servicesHtml}`;

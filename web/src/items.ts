@@ -50,8 +50,8 @@ function itemListHtml(session: VaultSession, app: App): string {
           <div class="item-sub">${esc(secondary)}</div>
         </div>
         <div class="item-actions">
-          ${item.username ? `<button type="button" class="icon-btn" data-action="copy-username" data-item-id="${esc(item.id)}" aria-label="Copy username for ${esc(item.name)}" title="Copy username">${icon("copy")}</button>` : ""}
-          <button type="button" class="btn btn-ghost btn-small copy-btn" data-action="copy-password" data-item-id="${esc(item.id)}" aria-label="Copy password for ${esc(item.name)}" title="Copy password">${icon("copy")} <span>Copy</span></button>
+          ${item.username ? `<button type="button" class="btn btn-ghost btn-small copy-btn" data-action="copy-username" data-item-id="${esc(item.id)}" aria-label="Copy username for ${esc(item.name)}" title="Copy username">${icon("user")} <span>Copy username</span></button>` : ""}
+          <button type="button" class="btn btn-ghost btn-small copy-btn" data-action="copy-password" data-item-id="${esc(item.id)}" aria-label="Copy password for ${esc(item.name)}" title="Copy password">${icon("key")} <span>Copy password</span></button>
           <span class="item-chevron">${icon("edit")}</span>
         </div>
       </article>`;

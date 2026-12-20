@@ -34,7 +34,7 @@ import {
   sha256Base64,
   type ServerSecrets,
 } from "./secrets.js";
-import { consumeSetupState, readSetupState, verifySetupCode, type SetupState } from "./setup.js";
+import { consumeSetupState, readSetupState, setupIsExpired, verifySetupCode, type SetupState } from "./setup.js";
 import { DEFAULT_KDF, type CipherRecord, type FolderRecord, type KdfSettings, type UserRecord, type VaultStore } from "./store.js";
 
 const ACCESS_TOKEN_SECONDS = 3600;
@@ -140,6 +140,9 @@ export function createVaultServer(options: VaultServerOptions): Server {
     if (!state) throw new HttpError(403, "Setup is not open.");
     if (state.mode !== mode) {
       throw new HttpError(409, mode === "create" ? "This vault already has an account." : "This vault has no account to claim.");
+    }
+    if (setupIsExpired(state, now())) {
+      throw new HttpError(403, "Setup code has expired. Run the install command again for a new code.");
     }
     const code = typeof body.setupCode === "string" ? body.setupCode : "";
     if (!verifySetupCode(state, code)) {
@@ -522,6 +525,7 @@ export function createVaultServer(options: VaultServerOptions): Server {
     const state = loadSetup();
     const publicKey = brokerPublicKey();
     if (state) {
+      if (setupIsExpired(state, now())) return { state: "expired", mode: state.mode };
       if (state.mode === "create") {
         return {
           state: "create",

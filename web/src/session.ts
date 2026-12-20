@@ -64,7 +64,7 @@ export interface ItemInput {
 }
 
 export interface SetupInfo {
-  state: "create" | "claim" | "login";
+  state: "create" | "claim" | "login" | "expired";
   requiresSetupCode?: boolean;
   email?: string;
   brokerPublicKey?: string;

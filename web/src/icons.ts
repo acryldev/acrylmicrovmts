@@ -5,6 +5,7 @@ const paths: Record<string, string> = {
     '<rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="11" r="3.2"/><path d="M12 14.2V17"/><path d="M7 7h2"/>',
   items: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8"/><path d="M16 7l2 2"/><path d="M14 9l2 2"/>',
+  user: '<circle cx="12" cy="7.5" r="4"/><path d="M4.5 20c.8-3.7 3.7-5.5 7.5-5.5s6.7 1.8 7.5 5.5"/>',
   agents:
     '<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M9 12v2"/><path d="M15 12v2"/><path d="M12 4v3"/><path d="M2 12v2"/><path d="M22 12v2"/>',
   activity: '<path d="M3 12h4l2.5-7 5 14L17 12h4"/>',

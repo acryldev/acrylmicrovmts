@@ -301,8 +301,8 @@ async function upMain(args: string[], io: Io): Promise<number> {
   io.out(`Setup code: ${result.setupCode}`);
   io.out(
     result.setupMode === "create"
-      ? "Enter the one-time setup code on the page to create your vault."
-      : "Enter the one-time setup code on the page to set your master password.",
+      ? "Enter the one-time setup code on the page to create your vault. It works once and expires in 30 minutes."
+      : "Enter the one-time setup code on the page to set your master password. It works once and expires in 30 minutes.",
   );
   return 0;
 }

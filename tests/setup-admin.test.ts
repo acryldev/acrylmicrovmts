@@ -138,6 +138,21 @@ describe("first-run setup", () => {
     expect(unwrapUserKeyFromBroker(saved.users[0]!.brokerKey!, keys.brokerEncryption.privateKey).equals(account.userKey)).toBe(true);
   });
 
+  it("expires the one-time setup code after its short lifetime and reports the expired state", async () => {
+    const dataDir = temp("setup-expired");
+    const brokerDir = temp("setup-expired-broker");
+    initBrokerState(brokerDir, {});
+    const setupFile = join(dataDir, "setup.json");
+    createSetupState(setupFile, { code: CODE, mode: "create", ttlMs: 1000, now: new Date(Date.now() - 5000) });
+    const { base } = await startServer({ dataDir, setupFile, brokerStateDir: brokerDir });
+    const info = await call(base, "GET", "/api/setup");
+    expect(info.json).toMatchObject({ state: "expired", mode: "create" });
+    const account = await createAccountMaterial({ email: "late@example.com", password: "late master password", kdf: PBKDF2 });
+    const created = await call(base, "POST", "/api/setup/create", { setupCode: CODE, ...account.registration });
+    expect(created.status).toBe(403);
+    expect(created.json.message).toMatch(/expired/i);
+  });
+
   it("claims an existing account with the setup code, keeps the items and deletes the legacy password file", async () => {
     const dataDir = temp("claim-vault");
     const brokerDir = temp("claim-broker");
@@ -189,6 +204,7 @@ describe("first-run setup", () => {
     expect(claimed.status).toBe(200);
     expect(existsSync(setupFile)).toBe(false);
     expect(existsSync(legacyFile)).toBe(false);
+    expect((await call(second.base, "POST", "/api/setup/claim/start", { setupCode: CODE })).status).toBe(403);
     expect((await passwordLogin(second.base, "owner@example.com", "old master password")).status).toBe(400);
     const login = await passwordLogin(second.base, "owner@example.com", "new master password");
     expect(login.status).toBe(200);
