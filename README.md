@@ -26,8 +26,6 @@ are encrypted on your device before they reach the server.
 
 ### 1. Install
 
-*Requires `acrylmicrovmts` 0.2.4 or newer.*
-
 ```sh
 npx acrylmicrovmts up
 ```

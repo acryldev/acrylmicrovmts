@@ -23,7 +23,6 @@ You can add items in our web client or in any standard Bitwarden app (browser ex
 
 You need:
 
-- `acrylmicrovmts` 0.2.4 or newer. The one-command install below uses the `up` command added in 0.2.4.
 - Node.js 20 or newer, and `npm` / `npx`.
 - Linux with a systemd user session, or macOS with launchd.
 - `openssl` (used to make a local HTTPS certificate when Tailscale is not available).
