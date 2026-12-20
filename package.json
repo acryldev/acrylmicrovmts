@@ -1,7 +1,7 @@
 {
   "name": "acrylmicrovmts",
   "version": "0.3.0",
-  "description": "End-to-end encryption core for ACRYL microVMs: OPAQUE login, derivation traces, signed logs, encrypted relay, capability links, audit.",
+  "description": "Secure microVMs in TypeScript, plus the end-to-end crypto core they use: OPAQUE login, derivation traces, signed logs, encrypted relay, capability links and audit.",
   "license": "MIT",
   "author": "WebBoxes s.r.o.",
   "repository": {
@@ -22,16 +22,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "demo": "tsx examples/end-to-end.ts",
-    "demo:vault": "tsx examples/vault-byok.ts",
     "demo:microvm": "tsx examples/microvm-secrets.ts",
-    "demo:broker": "tsx examples/agent-broker.ts",
-    "demo:web": "npm run build && vite demo --port 4173 --strictPort",
-    "build:demo": "npm run build && vite build demo --outDir ../dist-demo --emptyOutDir",
-    "check": "npm run typecheck && npm run test && npm run build",
-    "serve": "tsx src/cli.ts serve",
-    "proof:bw": "npm run build && node scripts/bw-cli-proof.mjs",
-    "proof:two-logins": "npm run build && node scripts/two-logins-proof.mjs",
-    "build:web": "vite build --config vite.web.config.ts",
+    "check": "npm run typecheck && npm run build && npm run test",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
@@ -46,10 +38,8 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/ws": "^8.18.2",
-    "playwright": "^1.65.1",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",
-    "vite": "^5.4.21",
     "vitest": "^2.1.0"
   },
   "main": "./dist/index.js",

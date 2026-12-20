@@ -16,16 +16,16 @@ import {
   serverFinishLogin,
   serverStartLogin,
   verifySessionAuthorization,
-} from "../opaque.js";
-import { fail } from "../errors.js";
-import { resolveUserChainState, type UserChainState } from "../chains/user.js";
-import { resolveWorkspaceChainState } from "../chains/workspace.js";
+} from "./opaque.js";
+import { fail } from "./errors.js";
+import { resolveUserChainState, type UserChainState } from "./chains/user.js";
+import { resolveWorkspaceChainState } from "./chains/workspace.js";
 import {
   assertMemberDevicesProof,
   type MemberDevicesProof,
   type MemberDevicesProofData,
-} from "../proof.js";
-import type { ShareLinkRecord } from "../share.js";
+} from "./proof.js";
+import type { ShareLinkRecord } from "./share.js";
 
 export type UserRecord = {
   userId: string;

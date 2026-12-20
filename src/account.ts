@@ -12,16 +12,16 @@ import {
   clientStartLogin,
   clientStartRegistration,
   deriveSessionAuthorization,
-} from "../opaque.js";
-import type { Signer } from "../crypto.js";
+} from "./opaque.js";
+import type { Signer } from "./crypto.js";
 import {
   createAndEncryptMainDevice,
   decryptMainDevice,
   type Device,
-} from "../keyring.js";
-import { createUserChain } from "../chains/user.js";
-import type { MemberDevicesProof, MemberDevicesProofData } from "../proof.js";
-import { generateId } from "../crypto.js";
+} from "./keyring.js";
+import { createUserChain } from "./chains/user.js";
+import type { MemberDevicesProof, MemberDevicesProofData } from "./proof.js";
+import { generateId } from "./crypto.js";
 
 /** The subset of the control plane a client needs. */
 export type AuthServer = {
