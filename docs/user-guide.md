@@ -21,7 +21,8 @@ Open: https://...
 Setup code: XXXX-XXXX-XXXX-XXXX-XXXX
 ```
 
-Open the printed URL in a browser. The setup code is one-time and is never shown again.
+Open the printed URL in a browser. The setup code is one-time, works for 30 minutes and is never
+shown again.
 
 Useful options:
 
