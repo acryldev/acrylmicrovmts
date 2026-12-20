@@ -1,7 +1,7 @@
 /**
  * acrylmicrovmts — public surface.
  *
- * Modules mirror `docs/architecture.md`:
+ * Modules mirror `docs/operators/architecture.md`:
  *
  *   crypto   primitives, encoding, domain separation      (spec §6)
  *   opaque   OPAQUE adapter + session policy              (spec §7)

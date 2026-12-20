@@ -18,7 +18,7 @@
  *
  * Multi-signature events are assembled *before* they are appended: collect the
  * signatures, then emit. We deliberately do not support appending a signature to
- * an existing event (see docs/decisions.md, ADR-005), because doing so requires
+ * an existing event (see docs/operators/decisions.md, ADR-005), because doing so requires
  * the chain head to be the transaction hash rather than the event hash, and that
  * split (present in the reference implementation) is exactly the kind of subtle
  * asymmetry that produces verification bugs.

@@ -1,7 +1,7 @@
 /**
  * Primitives. The only module allowed to touch cryptography.
  *
- * Rules (docs/decisions.md, ADR-001):
+ * Rules (docs/operators/decisions.md, ADR-001):
  *   - Nothing here implements a primitive. Everything delegates to libsodium,
  *     except HKDF-SHA256 which comes from @noble/hashes (libsodium's HKDF is
  *     behind an `_unstable_` API and its argument order is easy to get wrong).

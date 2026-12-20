@@ -33,7 +33,7 @@ Development-only: `typescript`, `vitest`, `tsx`, `vite`, `playwright` (all MIT/A
 The architecture is inspired by prior end-to-end-encrypted systems and by public specifications;
 the implementation is independent. No source code from the AGPL-licensed application that inspired
 parts of the design is included or copied. The details, and what was deliberately done differently,
-are in [docs/provenance.md](docs/provenance.md).
+are in [docs/operators/provenance.md](docs/operators/provenance.md).
 
 ## Fonts and media
 

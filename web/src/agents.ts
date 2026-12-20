@@ -62,7 +62,7 @@ function howToBody(): string {
   -H 'content-type: application/json' \\
   -H "authorization: Bearer $ACRYL_AGENT_TOKEN" \\
   -d '{"url":"https://service.example/api","method":"GET","headers":{"authorization":"__placeholder__"}}'</pre>
-    <p class="muted">Only hosts, ports, methods and paths in the agent's scopes are allowed. Every allowed call and every refusal is signed into Activity. See <a href="https://github.com/acryldev/acrylmicrovmts/blob/main/docs/agent-broker-how-to.md" target="_blank" rel="noreferrer">docs/agent-broker-how-to.md</a> for the full guide.</p>
+    <p class="muted">Only hosts, ports, methods and paths in the agent's scopes are allowed. Every allowed call and every refusal is signed into Activity. See <a href="https://github.com/acryldev/acrylmicrovmts/blob/main/docs/README.md#connect-an-agent" target="_blank" rel="noreferrer">the ACRYL Vault guide</a> for the full setup and agent steps.</p>
   </div>`;
 }
 

@@ -7,7 +7,7 @@
  *   1. **Derive, don't distribute.** Only one secret per device is ever wrapped
  *      (the workspace key). Every other key — folder, snapshot, title, comment —
  *      is derived along a *trace* that is published as plain metadata. Anyone who
- *      can unwrap the workspace key can replay the trace (docs/key-hierarchy.md).
+ *      can unwrap the workspace key can replay the trace (docs/operators/key-hierarchy.md).
  *
  *   2. **A box names its own contents.** The decrypted key-box plaintext begins
  *      with a domain byte, a version byte and the two ids it was minted for, and
@@ -175,7 +175,7 @@ function idBytes(value: string, field: string): Uint8Array {
 }
 
 /**
- * Plaintext, exactly 82 bytes (docs/protocol.md §6):
+ * Plaintext, exactly 82 bytes (docs/operators/protocol.md §6):
  *
  *   [domain 0x00][version 0x00][workspaceId 24][workspaceKeyId 24][key 32]
  */

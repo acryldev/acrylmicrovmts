@@ -77,7 +77,7 @@ export async function createAccount(params: {
   server: AuthServer;
   username: string;
   password: string;
-  /** Compiled into the client build; see docs/threat-model.md. */
+  /** Compiled into the client build; see docs/operators/threat-model.md. */
   pinnedServerKey: string;
   userId?: string;
   keyStretching?: "memory-constrained" | "rfc-recommended";

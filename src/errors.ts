@@ -2,7 +2,7 @@
  * Structured errors with stable codes.
  *
  * Every failure in this library carries a code from the registry in
- * `docs/protocol.md` (§13). Codes are part of the protocol surface: callers may
+ * `docs/operators/protocol.md` (§13). Codes are part of the protocol surface: callers may
  * switch on them, and they never change meaning. Messages are for humans only.
  */
 

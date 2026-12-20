@@ -9,7 +9,7 @@ Owner decisions 2026-12-03: we write the Bitwarden-compatible API ourselves, and
 - OPAQUE login (RFC 9807, `@serenity-kit/opaque`): the server learns no password, hash or verifier.
 - A keyring with wrapped keys, signed chains, an encrypted relay and capability links.
 - A vault in the keyring (ADR-012) that stores ciphertexts only.
-- An agent broker at grade G2 (`docs/agent-broker.md`). It covers signed short-lived agent tokens and service rules (host, method, path). It injects the credential, redacts it from answers and writes a signed audit trail.
+- An agent broker at grade G2 (`docs/operators/agent-broker.md`). It covers signed short-lived agent tokens and service rules (host, method, path). It injects the credential, redacts it from answers and writes a signed audit trail.
 
 ## What we add
 
@@ -64,7 +64,7 @@ This is an engineering reading of the licences, not legal advice. Before a publi
 ## Status
 
 - **P1 core: done (`3a98c56`, the merge of `vault-p1`; the work is `f1a1860`).** The official CLI drives it end
-  to end (`scripts/bw-cli-proof.mjs`); see `docs/vault-server.md`. Open from the P1 criterion: the browser
+  to end (`scripts/bw-cli-proof.mjs`); see `docs/operators/vault-server.md`. Open from the P1 criterion: the browser
   extension and the desktop app have not been run against the server, and the web-vault registration flow
   (`register/send-verification-email`, `register/finish`), which the apps may use instead of the legacy register
   route, is not implemented.
@@ -72,7 +72,7 @@ This is an engineering reading of the licences, not legal advice. Before a publi
 - **P2 two logins, one vault: done (`6b5e908`, the merge of `vault-p2`; the work is `9f33619`).**
   `createVaultAccount` / `loginVault` (`src/vault/client.ts`), the OPAQUE endpoints and `opaqueKey` on the
   server, and the master password change from our client only. Proof: `scripts/two-logins-proof.mjs`; see
-  `docs/vault-server.md`. Open: an account made in P1 has no OPAQUE half and one cannot be added from an
+  `docs/operators/vault-server.md`. Open: an account made in P1 has no OPAQUE half and one cannot be added from an
   authenticated client yet (it needs an authenticated `opaque/register/start` plus a record write); `VaultSession`
   keeps one access token (1 h) and does not use its refresh token, so a long session has to log in again; and the
   two apps above are still to be run against both logins.

@@ -20,7 +20,7 @@ import { fromB64, kdf, toB64 } from "./crypto.js";
 
 export type Identifiers = { client?: string; server?: string };
 
-/** Argon2id parameters. See docs/protocol.md §7 for the cost table. */
+/** Argon2id parameters. See docs/operators/protocol.md §7 for the cost table. */
 export type KeyStretchingPreset = "memory-constrained" | "rfc-recommended";
 
 export type RegistrationStartResult = {
@@ -205,7 +205,7 @@ export function assertPinnedServerKey(actual: string, pinned: string): void {
   if (diff !== 0) fail("E601", "OPAQUE server static public key is not the pinned one");
 }
 
-/** Opaque form of session credentials. See docs/protocol.md §8. */
+/** Opaque form of session credentials. See docs/operators/protocol.md §8. */
 export const SESSION_TOKEN_SUBKEY_ID = toB64(new Uint8Array(16).fill(1));
 
 export type IssuedSession = { sessionToken: string; expiresAt: string };

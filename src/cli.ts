@@ -66,7 +66,7 @@ commands:
   help        show this help (also --help, -h)
   version     print the version (also --version, -v)
 
-guide: https://github.com/acryldev/acrylmicrovmts/blob/main/docs/vault-server.md`;
+guide: https://github.com/acryldev/acrylmicrovmts/blob/main/docs/README.md`;
 
 export interface Io {
   out: (line: string) => void;
