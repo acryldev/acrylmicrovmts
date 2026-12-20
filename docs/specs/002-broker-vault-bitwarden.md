@@ -316,3 +316,42 @@ get a real management page and an MCP server; install and uninstall are one comm
   broker/MCP, timing each phase; screenshots of every screen; uninstall cleans the throwaway
   services. The live z370n vault, its 32 items and its current services stay untouched until the
   report is accepted.
+
+## Slice 3 ledger: live on z370n (2026-12-20)
+
+- **Web client live:** main `ddd2a40` (code `e5c41be`, docs `ddd2a40`) is deployed under
+  `/home/z370n/.local/share/acrylmicrovmts-broker/app` and served at
+  `https://z370n.tailca6d47.ts.net:8443` (Tailscale serve unchanged, Let's Encrypt certificate
+  validated, root and assets return 200, `/api/setup` returns `state: claim` for
+  `owner@z370n.local`). The vault and broker units run loopback only on `127.0.0.1:18443` and
+  `127.0.0.1:14322`; the 32 existing items decrypt through the new server, broker health is ok,
+  and the audit verifies with 4 events.
+- **Setup and claim:** setup codes are 30-minute, one-time codes stored only as a hash in
+  `vault/setup.json`; the claim envelope holds the existing user key wrapped under the setup code,
+  recovered through `brokerKey`. The live claim was prepared with the legacy master-password file
+  listed for deletion on success. The code itself is handed over privately and is not recorded in
+  this ledger or any state log. The owner claim and new-password login are pending owner action;
+  after success the server deletes the legacy file and all 32 items remain in place.
+- **Backup:** before any live change, the whole state directory was copied to
+  `/home/z370n/_testfield/acrylmicrovmts-live-state-backup-2026-12-20` (0700, contents 0700/0600)
+  and restored in a throwaway instance with the new code: all 32 items decrypted and the broker
+  resolved `coolify-api-token`. The backup stays in place until the owner has claimed and logged
+  in.
+- **Proof on z370n:** fresh throwaway home with instance `s3proof`, ports 28123/28124 and a
+  synthetic echo policy/upstream. `npx <packed tarball> acrylmicrovmts up` took 3.3s; Playwright
+  created the vault in 6.2s, saved the first item in 0.3s, the official Bitwarden CLI synced both
+  items in 5.0s, and MCP calls through the broker completed in 0.4s (total about 27.3s including
+  screenshot setup and extra demo items). The walk also covered Connect an agent, a refused
+  out-of-scope call, an MCP access request approved on Agents, signed Activity rows, a real
+  encrypted backup download, and 38 screenshots at desktop 1440 and phone 390 in light and dark.
+  `npx acrylmicrovmts uninstall --instance s3proof` removed the units, home and ports; live state
+  stayed untouched. `npm run check` passes 189 tests.
+- **UI copy fixes:** item rows show distinct Copy username (user icon) and Copy password (key
+  icon) buttons with tooltips and aria-labels; the Agents subtitle reads "What each agent can use.
+  Revoke takes effect at once."; screenshots and the user guide were refreshed. The user guide is
+  `docs/user-guide.md`, with all screenshots under `docs/assets/vault/`.
+- **Next:** the owner claims the live vault with the one-time code and logs in (and checks the
+  Bitwarden browser extension with the server URL); if a claim code expires, rerunning
+  `npx acrylmicrovmts up` on the same home generates a fresh 30-minute code. Broader agent rules
+  for imported scopes and an off-host audit/backup policy remain future work; there is no policy
+  editor in the web client yet.
