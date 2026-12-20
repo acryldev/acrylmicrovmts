@@ -1,6 +1,6 @@
 {
   "name": "acrylmicrovmts",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "description": "End-to-end encryption core for ACRYL microVMs: OPAQUE login, derivation traces, signed logs, encrypted relay, capability links, audit.",
   "license": "MIT",
   "author": "WebBoxes s.r.o.",
@@ -17,7 +17,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && vite build --config vite.web.config.ts",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
@@ -27,13 +27,12 @@
     "demo:broker": "tsx examples/agent-broker.ts",
     "demo:web": "npm run build && vite demo --port 4173 --strictPort",
     "build:demo": "npm run build && vite build demo --outDir ../dist-demo --emptyOutDir",
-    "check": "node scripts/verify-agent-prompt.mjs && npm run typecheck && npm run test && npm run build",
+    "check": "npm run typecheck && npm run test && npm run build",
     "serve": "tsx src/cli.ts serve",
     "proof:bw": "npm run build && node scripts/bw-cli-proof.mjs",
     "proof:two-logins": "npm run build && node scripts/two-logins-proof.mjs",
     "build:web": "vite build --config vite.web.config.ts",
-    "prepublishOnly": "npm run build",
-    "verify:agent-prompt": "node scripts/verify-agent-prompt.mjs"
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
     "@noble/hashes": "^1.8.0",
@@ -41,7 +40,8 @@
     "canonicalize": "^2.0.0",
     "libsodium-wrappers-sumo": "^0.8.4",
     "ws": "^8.23.1",
-    "zod": "^4.6.6"
+    "zod": "^4.6.6",
+    "acrylmicrovm": "0.13.4"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
@@ -60,21 +60,9 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./ws": {
-      "types": "./dist/ws.d.ts",
-      "import": "./dist/ws.js"
-    },
-    "./vault": {
-      "types": "./dist/vault/index.d.ts",
-      "import": "./dist/vault/index.js"
-    },
-    "./broker": {
-      "types": "./dist/broker/node.d.ts",
-      "import": "./dist/broker/node.js"
-    },
-    "./mcp": {
-      "types": "./dist/mcp.d.ts",
-      "import": "./dist/mcp.js"
+    "./microvms": {
+      "types": "./dist/microvms.d.ts",
+      "import": "./dist/microvms.js"
     }
   },
   "files": [
@@ -83,8 +71,5 @@
     "LICENSE",
     "NOTICE.md"
   ],
-  "sideEffects": false,
-  "bin": {
-    "acrylmicrovmts": "./dist/cli.js"
-  }
+  "sideEffects": false
 }

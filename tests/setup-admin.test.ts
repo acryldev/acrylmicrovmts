@@ -415,7 +415,7 @@ describe("one-command install helpers", () => {
     expect(existsSync(join(home, "broker", "keys.json"))).toBe(true);
     expect(existsSync(join(home, "broker", "policy.json"))).toBe(true);
     expect(existsSync(join(home, "app", "dist", "cli.js"))).toBe(true);
-    expect(existsSync(join(home, "app", "dist", "web", "index.html"))).toBe(true);
+    expect(existsSync(join(home, "app", "dist", "microvms.js"))).toBe(true);
     expect(existsSync(join(home, "app", "node_modules", "@serenity-kit", "opaque", "package.json"))).toBe(true);
     const vaultUnit = systemdVaultUnit({
       node: process.execPath,
