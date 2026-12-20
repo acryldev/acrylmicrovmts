@@ -51,6 +51,8 @@ function illustratedSteps(): string {
 export function renderSettings(container: HTMLElement, app: App): void {
   const session = app.session!;
   const serverUrl = window.location.origin;
+  const agentAccess = app.desktop?.agentAccess === true;
+  const desktopSwitch = app.desktop !== undefined && typeof window.acrylDesktop !== "undefined";
   container.innerHTML = `<div class="page settings-page">
     <header class="page-head">
       <div>
@@ -92,6 +94,17 @@ export function renderSettings(container: HTMLElement, app: App): void {
         ${illustratedSteps()}
       </section>
 
+      ${desktopSwitch ? `<section class="card settings-card wide desktop-ai-card">
+        <div class="card-head">
+          <div class="card-icon">${icon("agents")}</div>
+          <div><h2>AI agent access</h2><p>Agents can use keys you allow through the local broker without ever seeing them. Off by default.</p></div>
+        </div>
+        <div class="ai-switch-row">
+          <input type="checkbox" id="agent-access-toggle" ${agentAccess ? "checked" : ""}>
+          <label for="agent-access-toggle"><strong>Let AI agents use selected keys</strong><span>${agentAccess ? "On: the local broker is open on 127.0.0.1 and connected agents can use their selected scopes." : "Off: no broker port is open and agents cannot connect. Your vault works the same as a plain password and key vault."}</span></label>
+        </div>
+      </section>` : ""}
+
       ${app.desktop === undefined ? "" : `<section class="card settings-card wide desktop-isolation-card">
         <div class="card-head">
           <div class="card-icon">${icon("shield")}</div>
@@ -122,6 +135,28 @@ export function renderSettings(container: HTMLElement, app: App): void {
   </div>`;
 
   const page = container.querySelector<HTMLElement>(".page")!;
+
+  const agentToggle = page.querySelector<HTMLInputElement>("#agent-access-toggle");
+  agentToggle?.addEventListener("change", async () => {
+    const wanted = agentToggle.checked;
+    agentToggle.disabled = true;
+    try {
+      const result = await window.acrylDesktop!.setAgentAccess(wanted);
+      if (app.desktop !== undefined) {
+        app.desktop = {
+          mode: result.isolation.mode,
+          ...(result.isolation.reason ? { reason: result.isolation.reason } : {}),
+          agentAccess: result.agentAccess,
+        };
+      }
+      app.render();
+      toast(result.agentAccess ? "AI agents can now use selected keys" : "AI agents are off; the broker is closed");
+    } catch (error) {
+      agentToggle.checked = !wanted;
+      agentToggle.disabled = false;
+      toast(error instanceof Error ? error.message : "Could not change AI agent access.", "error");
+    }
+  });
 
   page.addEventListener("click", async (event) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>("[data-action]");

@@ -1,8 +1,8 @@
 <div align="center">
 
-# ACRYL Vault · e2ee core
+# acrylmicrovmts · e2ee core
 
-**Your own Bitwarden-compatible vault, and a broker that lets agents use credentials without seeing them.**
+**Your passwords and keys, yours alone.** A Bitwarden-compatible vault, and an optional broker that lets AI agents use selected keys without seeing them.
 
 The package also carries the end-to-end encryption core behind
 [ACRYL microVMs](https://acryl.dev/acrylmicrovm) and WebBoxes: a TypeScript implementation of OPAQUE
@@ -14,23 +14,35 @@ tamper-evident audit log, as a library you can read in an afternoon.
 [![licence](https://img.shields.io/badge/licence-MIT-2496ed)](LICENSE)
 [![status](https://img.shields.io/badge/status-prototype-f0b429)](#status)
 
-[ACRYL Vault in 3 steps](#acryl-vault-in-3-steps) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Docs](#documentation) · [Explainer](#explainer) · [Live page](https://acryl.dev/acrylmicrovmts)
+[acrylmicrovmts in 3 steps](#acrylmicrovmts-in-3-steps) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Docs](#documentation) · [Explainer](#explainer) · [Live page](https://acryl.dev/acrylmicrovmts)
 
 </div>
 
+## Download acrylmicrovmts
+
+One installer, everything inside: your passwords and keys, yours alone. First start of the unsigned build: on macOS right-click the app and choose Open; on Windows click More info, then Run anyway.
+
+| OS | CPU | Installer |
+| --- | --- | --- |
+| macOS | Apple Silicon | [acrylmicrovmts-mac-arm64.dmg](https://github.com/acryldev/acrylmicrovmts/releases/latest/download/acrylmicrovmts-mac-arm64.dmg) |
+| macOS | Intel | [acrylmicrovmts-mac-x64.dmg](https://github.com/acryldev/acrylmicrovmts/releases/latest/download/acrylmicrovmts-mac-x64.dmg) |
+| Windows | x64 | [acrylmicrovmts-win-x64.exe](https://github.com/acryldev/acrylmicrovmts/releases/latest/download/acrylmicrovmts-win-x64.exe) |
+| Linux (Debian, Ubuntu) | x64 | [acrylmicrovmts-linux-x64.deb](https://github.com/acryldev/acrylmicrovmts/releases/latest/download/acrylmicrovmts-linux-x64.deb) |
+| Linux (portable) | x64 | [acrylmicrovmts-linux-x64.tar.gz](https://github.com/acryldev/acrylmicrovmts/releases/latest/download/acrylmicrovmts-linux-x64.tar.gz) |
+
 ## Set up with an AI agent
 
-Copy this prompt into Claude Code, DeepSeek or another agent. It installs ACRYL Vault for you, opens the browser so you choose your master password, and connects itself.
+Copy this prompt into Claude Code, DeepSeek or another agent. It installs acrylmicrovmts for you, opens the browser so you choose your master password, and connects itself after you turn on agent access in Settings.
 
 <!-- agent-setup-prompt:start -->
 ```text
-Set up ACRYL Vault for me. Read https://acryl.dev/acrylmicrovmts/install.md and follow it for this computer: download the ACRYL Vault installer for my operating system and CPU, install and start it, and open the browser at the "Create your vault" page so I can choose my master password. After I have created the vault, connect yourself as an agent named "desktop-agent" with the scope the guide lists for a fresh vault, verify the MCP connection, and tell me the one-line MCP command. Do not ask me to run terminal commands, install Node, or paste any key; never print or store my master password.
+Set up acrylmicrovmts for me. Read https://acryl.dev/acrylmicrovmts/install.md and follow it for this computer: download the acrylmicrovmts installer for my operating system and CPU, install and start it, and open the browser at the "Create your vault" page so I can choose my master password. After I have created the vault, ask me to turn on "Let AI agents use selected keys" in Settings (it is off by default), then connect yourself as an agent named "desktop-agent" with the scope the guide lists for a fresh vault, verify the MCP connection, and tell me the one-line MCP command. Do not ask me to run terminal commands, install Node, or paste any key; never print or store my master password.
 ```
 <!-- agent-setup-prompt:end -->
 
-## ACRYL Vault in 3 steps
+## acrylmicrovmts in 3 steps
 
-ACRYL Vault is a private vault you run yourself: a web client, a server that works with the standard
+acrylmicrovmts is a private vault you run yourself: a web client, a server that works with the standard
 Bitwarden apps, and a local broker that lets agents use credentials without ever holding them. Items
 are encrypted on your device before they reach the server.
 
@@ -45,7 +57,7 @@ This installs and starts two user services (vault and broker, on loopback only),
 `~/.local/share/acrylmicrovmts`, and prints:
 
 ```text
-ACRYL Vault is ready.
+acrylmicrovmts is ready.
 Open: https://127.0.0.1:18443
 Setup code: XXXX-XXXX-XXXX-XXXX-XXXX
 Enter the one-time setup code on the page to create your vault. It works once and expires in 30 minutes.
@@ -89,7 +101,7 @@ page says **Set your master password**: enter the code and a new master password
 
 ![Settings with Use with Bitwarden, desktop light](https://raw.githubusercontent.com/acryldev/acrylmicrovmts/main/docs/assets/vault/settings-bitwarden-light.png)
 
-**Start here:** [ACRYL Vault guide](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/README.md) ·
+**Start here:** [acrylmicrovmts guide](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/README.md) ·
 [All docs](https://github.com/acryldev/acrylmicrovmts/tree/main/docs) ·
 [Bitwarden setup, step by step](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/README.md#use-with-bitwarden-apps) ·
 [Connect an agent](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/README.md#connect-an-agent) ·
@@ -224,7 +236,7 @@ read the key at use time. See [docs/operators/agent-broker.md](https://github.co
 
 ## Vault documentation
 
-The [ACRYL Vault guide](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/README.md) is the
+The [acrylmicrovmts guide](https://github.com/acryldev/acrylmicrovmts/blob/main/docs/README.md) is the
 one to read first: quick start, Bitwarden apps step by step, agents, Activity, backup and restore,
 changing the master password, uninstall, troubleshooting and the security model in plain words, with
 real screenshots. The [docs index](https://github.com/acryldev/acrylmicrovmts/tree/main/docs) links

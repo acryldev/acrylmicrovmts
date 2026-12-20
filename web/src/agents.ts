@@ -64,7 +64,7 @@ function howToBody(): string {
   -H 'content-type: application/json' \\
   -H "authorization: Bearer $ACRYL_AGENT_TOKEN" \\
   -d '{"url":"https://service.example/api","method":"GET","headers":{"authorization":"__placeholder__"}}'</pre>
-    <p class="muted">Only hosts, ports, methods and paths in the agent's scopes are allowed. Every allowed call and every refusal is signed into Activity. See <a href="https://github.com/acryldev/acrylmicrovmts/blob/main/docs/README.md#connect-an-agent" target="_blank" rel="noreferrer">the ACRYL Vault guide</a> for the full setup and agent steps.</p>
+    <p class="muted">Only hosts, ports, methods and paths in the agent's scopes are allowed. Every allowed call and every refusal is signed into Activity. See <a href="https://github.com/acryldev/acrylmicrovmts/blob/main/docs/README.md#connect-an-agent" target="_blank" rel="noreferrer">the acrylmicrovmts guide</a> for the full setup and agent steps.</p>
   </div>`;
 }
 
@@ -170,6 +170,7 @@ function openConnectModal(app: App, payload: AgentsPayload, rerender: () => void
 }
 
 export function renderAgents(container: HTMLElement, app: App): void {
+  const agentAccessOff = app.desktop?.agentAccess === false;
   container.innerHTML = `<div class="page">
     <header class="page-head">
       <div>
@@ -179,9 +180,10 @@ export function renderAgents(container: HTMLElement, app: App): void {
       </div>
       <div class="head-actions">
         <button type="button" class="btn btn-ghost" data-action="agent-howto">${icon("help")} Agent how-to</button>
-        <button type="button" class="btn btn-primary" data-action="connect-agent">${icon("plus")} Connect an agent</button>
+        ${agentAccessOff ? "" : `<button type="button" class="btn btn-primary" data-action="connect-agent">${icon("plus")} Connect an agent</button>`}
       </div>
     </header>
+    ${agentAccessOff ? `<div class="agent-off-note">AI agent access is off. Turn on "Let AI agents use selected keys" in Settings to open the local broker and connect agents. Your vault works the same without it.</div>` : ""}
     <div id="agents-body"><div class="loading-card"><span class="spinner"></span> Loading agents…</div></div>
   </div>`;
 
@@ -261,7 +263,7 @@ export function renderAgents(container: HTMLElement, app: App): void {
           <div class="empty-art">${icon("agents")}</div>
           <h3>No agents connected yet</h3>
           <p>Connect an agent to give it a scoped token. It can use credentials through the broker but never read them.</p>
-          <button type="button" class="btn btn-primary" data-action="connect-agent">${icon("plus")} Connect an agent</button>
+          ${agentAccessOff ? "" : `<button type="button" class="btn btn-primary" data-action="connect-agent">${icon("plus")} Connect an agent</button>`}
         </div>`
       : `<div class="agent-grid">${[...active, ...revoked].map(agentCard).join("")}</div>`;
 
@@ -284,7 +286,7 @@ export function renderAgents(container: HTMLElement, app: App): void {
         <div>
           <p class="eyebrow">Hands-off setup</p>
           <h2>Let an agent set this up</h2>
-          <p>Copy this prompt into Claude Code, DeepSeek or another agent. It installs ACRYL Vault and connects itself.</p>
+          <p>Copy this prompt into Claude Code, DeepSeek or another agent. It installs acrylmicrovmts and connects itself.</p>
         </div>
         <button type="button" class="btn btn-ghost" data-action="copy-agent-prompt">${icon("copy")} Copy prompt</button>
       </div>

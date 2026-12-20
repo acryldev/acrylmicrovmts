@@ -197,7 +197,7 @@ describe("first-run setup", () => {
       return { status: response.status, json: (await response.json()) as Json };
     };
     const before = await pairGet("/local/status");
-    expect(before.json).toEqual({ vaultCreated: false, isolation: { mode: "process", reason: "MicroVM isolation is off for this test." } });
+    expect(before.json).toEqual({ vaultCreated: false, agentAccess: true, isolation: { mode: "process", reason: "MicroVM isolation is off for this test." } });
     const early = await pairGet("/local/agent", { agentId: "desktop-agent" });
     expect(early.status).toBe(409);
     expect(early.json.message).toMatch(/create the vault/i);
@@ -218,6 +218,36 @@ describe("first-run setup", () => {
     const agents = JSON.parse(readFileSync(join(brokerDir, "agents.json"), "utf8")) as { agents: Array<{ agentId: string; tokenHash: string }> };
     expect(agents.agents[0]?.agentId).toBe("desktop-agent");
     expect(agents.agents[0]?.tokenHash).not.toBe(paired.json.token);
+  });
+
+  it("keeps agent access off and refuses pairing until the desktop switch is on", async () => {
+    const dataDir = temp("desktop-off-vault");
+    const brokerDir = temp("desktop-off-broker");
+    initBrokerState(brokerDir, {});
+    const pairingFile = join(temp("desktop-off-pairing"), "pairing-token");
+    writeFileSync(pairingFile, "pair-token-off-123456\n", { mode: 0o600 });
+    const { base } = await startServer({
+      dataDir,
+      setupFile: join(dataDir, "setup.json"),
+      brokerStateDir: brokerDir,
+      brokerUrl: "http://127.0.0.1:14322",
+      allowRegistration: false,
+      localFirstRun: true,
+      pairingTokenFile: pairingFile,
+      agentAccess: false,
+    });
+    const header = { "x-acryl-pairing": "pair-token-off-123456" };
+    const info = await fetch(base + "/api/setup").then((r) => r.json());
+    expect(info).toMatchObject({ state: "create", requiresSetupCode: false });
+    const status = await fetch(base + "/local/status", { headers: header }).then((r) => r.json());
+    expect(status).toMatchObject({ vaultCreated: false, agentAccess: false });
+    const agent = await fetch(base + "/local/agent", {
+      method: "POST",
+      headers: { ...header, "content-type": "application/json" },
+      body: JSON.stringify({ agentId: "desktop-agent" }),
+    });
+    expect(agent.status).toBe(403);
+    expect((await agent.json() as Json).message).toMatch(/Let AI agents use selected keys/);
   });
 
   it("claims an existing account with the setup code, keeps the items and deletes the legacy password file", async () => {

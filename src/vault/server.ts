@@ -72,6 +72,8 @@ export interface VaultServerOptions {
   pairingTokenFile?: string;
   /** Isolation status the desktop app reports through /local/status. */
   isolation?: { mode: "microvm" | "process"; reason?: string };
+  /** Desktop agent access: false keeps the broker closed and refuses agent pairing. Defaults to true. */
+  agentAccess?: boolean;
   /** Command shown after the token in the Connect-agent one-liner (desktop app: its bundled MCP entry). */
   mcpCommand?: string;
 }
@@ -651,16 +653,22 @@ export function createVaultServer(options: VaultServerOptions): Server {
   };
 
   if (options.pairingTokenFile !== undefined) {
+    const agentAccessEnabled = () => options.agentAccess !== false;
+
     route("GET", "/local/status", ({ req }) => {
       requireLocalPairing(req);
       return {
         vaultCreated: store.listUsers().length > 0,
+        agentAccess: agentAccessEnabled(),
         isolation: options.isolation ?? { mode: "process" },
       };
     }, false);
 
     route("POST", "/local/agent", ({ req, body }) => {
       requireLocalPairing(req);
+      if (!agentAccessEnabled()) {
+        throw new HttpError(403, 'Turn on "Let AI agents use selected keys" in Settings first.');
+      }
       if (!options.brokerStateDir) throw new HttpError(503, "Broker state is not configured.");
       const users = store.listUsers();
       if (users.length === 0) {
@@ -911,6 +919,9 @@ export function createVaultServer(options: VaultServerOptions): Server {
   });
 
   route("POST", "/api/admin/agents", ({ user, body }) => {
+    if (options.agentAccess === false) {
+      throw new HttpError(403, 'Turn on "Let AI agents use selected keys" in Settings first.');
+    }
     if (!options.brokerStateDir) throw new HttpError(503, "Broker state is not configured.");
     const agentId = requireString(body, "agentId", 100);
     if (!Array.isArray(body.services) || body.services.some((entry) => typeof entry !== "string")) {
@@ -1062,7 +1073,7 @@ export function createVaultServer(options: VaultServerOptions): Server {
       options.log?.(`${req.method} ${clean} 200`);
       return;
     }
-    const fallback = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ACRYL Vault</title></head><body><main><h1>ACRYL Vault</h1><p>The web client has not been built in this checkout. Run <code>npm run build</code>.</p></main></body></html>`;
+    const fallback = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>acrylmicrovmts</title></head><body><main><h1>acrylmicrovmts</h1><p>The web client has not been built in this checkout. Run <code>npm run build</code>.</p></main></body></html>`;
     res.writeHead(200, {
       "content-type": "text/html; charset=utf-8",
       "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",

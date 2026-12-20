@@ -1,0 +1,68 @@
+{
+  "name": "@acryldev/desktop-shell",
+  "version": "0.2.1",
+  "description": "Run the app as a desktop app: an Electron window on the app's own server. `npm run desktop`; the app's code never imports electron.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/acryldev/acryl.git",
+    "directory": "plugins/desktop-shell"
+  },
+  "homepage": "https://github.com/acryldev/acryl/tree/main/plugins/desktop-shell#readme",
+  "bugs": {
+    "url": "https://github.com/acryldev/acryl/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "main": "./lib/launch.js",
+  "types": "./lib/types/launch.d.ts",
+  "bin": {
+    "acryl-desktop": "./lib/bin.js"
+  },
+  "files": [
+    "lib/**",
+    "!lib/**/*.map",
+    "LICENSE",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./lib/types/launch.d.ts",
+      "default": "./lib/launch.js"
+    },
+    "./main": {
+      "types": "./lib/types/main.d.ts",
+      "default": "./lib/main.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@acryldev/blends-core": "workspace:^",
+    "@acryldev/instance": "workspace:*",
+    "@acryldev/node-server": "workspace:*"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.2",
+    "electron": ">=44"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.0.4",
+    "@types/node": "^22.20.0",
+    "electron": "44.9.3",
+    "tsdown": "0.22.2",
+    "typescript": "6.0.3",
+    "@acryldev/launcher": "workspace:^"
+  },
+  "scripts": {
+    "build": "tsdown && tsc -p tsconfig.json --emitDeclarationOnly && node scripts/copy-assets.mjs",
+    "prepack": "node scripts/copy-assets.mjs",
+    "test": "node --experimental-strip-types --test tests/prepare.test.ts"
+  },
+  "peerDependenciesMeta": {
+    "electron": {
+      "optional": true
+    }
+  }
+}

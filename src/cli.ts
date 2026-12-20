@@ -154,6 +154,7 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = cons
       "pairing-token-file": { type: "string" },
       isolation: { type: "string" },
       "isolation-reason": { type: "string" },
+      "agent-access": { type: "string", default: "on" },
       "mcp-command": { type: "string" },
       verbose: { type: "boolean", default: false },
       quiet: { type: "boolean", default: false },
@@ -195,6 +196,7 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = cons
             },
           }
         : {}),
+      agentAccess: values["agent-access"] !== "off",
       ...(values["mcp-command"] === undefined ? {} : { mcpCommand: values["mcp-command"] }),
     });
     const scheme = cert ? "https" : "http";
@@ -312,7 +314,7 @@ async function upMain(args: string[], io: Io): Promise<number> {
       : {}),
     ...(values["unit-dir"] === undefined ? {} : { unitDir: resolve(values["unit-dir"]) }),
   });
-  io.out("ACRYL Vault is ready.");
+  io.out("acrylmicrovmts is ready.");
   io.out(`Open: ${result.url}`);
   io.out(`Setup code: ${result.setupCode}`);
   io.out(
@@ -344,7 +346,7 @@ function uninstallMain(args: string[], io: Io): number {
     ...(values["keep-data"] ? { keepData: true } : {}),
     ...(values["unit-dir"] === undefined ? {} : { unitDir: resolve(values["unit-dir"]) }),
   });
-  io.out(values["keep-data"] ? "ACRYL Vault services removed; data kept." : "ACRYL Vault uninstalled.");
+  io.out(values["keep-data"] ? "acrylmicrovmts services removed; data kept." : "acrylmicrovmts uninstalled.");
   return 0;
 }
 
@@ -379,7 +381,7 @@ commands:
   token         mint a short-lived agent token
                   --state DIR --agent ID --vault-id ID --services LIST [--ttl SECONDS]
   serve         run the loopback broker service
-                  --state DIR --vault-data DIR [--host 127.0.0.1] [--port 14322]
+                  --state DIR --vault-data DIR [--host 127.0.0.1] [--port 14322] [--inside-vm]
   verify-audit  verify the signed audit log offline
                   --state DIR
 
@@ -410,6 +412,7 @@ async function brokerMain(args: string[], io: Io): Promise<number> {
       "vault-data": { type: "string" },
       host: { type: "string", default: "127.0.0.1" },
       port: { type: "string", default: "14322" },
+      "inside-vm": { type: "boolean", default: false },
     },
   });
 
@@ -496,13 +499,15 @@ async function brokerMain(args: string[], io: Io): Promise<number> {
 
   if (subcommand === "serve") {
     if (!values.state || !values["vault-data"]) throw new Error("--state and --vault-data are required");
-    if (values.host !== "127.0.0.1") throw new Error("the broker binds 127.0.0.1 only");
+    const vmWildcard = values["inside-vm"] === true && values.host === "0.0.0.0";
+    if (values.host !== "127.0.0.1" && !vmWildcard) throw new Error("the broker binds 127.0.0.1 only");
     loadBrokerPolicy(values.state);
     const service = await startBrokerService({
       stateDir: values.state,
       vaultFile: join(values["vault-data"], "vault.json"),
       host: values.host,
       port: Number(values.port),
+      ...(vmWildcard ? { allowNonLoopback: true } : {}),
     });
     io.out(`broker listening on ${service.url} (state: ${values.state})`);
     const stop = () => {

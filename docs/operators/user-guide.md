@@ -1,8 +1,8 @@
-# ACRYL Vault user guide (full screenshot gallery)
+# acrylmicrovmts user guide (full screenshot gallery)
 
-> Start with the [ACRYL Vault guide](../README.md) for the current setup, Bitwarden apps, agents, backup and restore, troubleshooting and security model. This page keeps the full gallery of every screen in both layouts and themes.
+> Start with the [acrylmicrovmts guide](../README.md) for the current setup, Bitwarden apps, agents, backup and restore, troubleshooting and security model. This page keeps the full gallery of every screen in both layouts and themes.
 
-ACRYL Vault is a small server and web client for secrets you own. Your items are encrypted in
+acrylmicrovmts is a small server and web client for secrets you own. Your items are encrypted in
 your browser with the same formats the Bitwarden apps use, so both open the same vault. Agents
 use credentials through the broker without ever seeing the raw value.
 
@@ -18,7 +18,7 @@ when your Tailscale allows it, otherwise a local HTTPS certificate for this mach
 and starts the user services, and prints:
 
 ```text
-ACRYL Vault is ready.
+acrylmicrovmts is ready.
 Open: https://...
 Setup code: XXXX-XXXX-XXXX-XXXX-XXXX
 ```

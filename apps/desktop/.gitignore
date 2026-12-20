@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.acrylblends/
+.acryl/
+package-lock.json
+.env
+.env.*
+plugins/desktop-shell/lib/
+vendor/microvm/
+!vendor/*.tgz

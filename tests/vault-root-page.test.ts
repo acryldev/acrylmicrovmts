@@ -33,7 +33,7 @@ describe("the web client at /", () => {
     mkdirSync(join(webDir, "assets"));
     writeFileSync(
       join(webDir, "index.html"),
-      '<!doctype html><html><head><title>ACRYL Vault</title><link rel="stylesheet" href="/assets/app.css"></head><body><div id="app"></div><script type="module" src="/assets/app.js"></script></body></html>',
+      '<!doctype html><html><head><title>acrylmicrovmts</title><link rel="stylesheet" href="/assets/app.css"></head><body><div id="app"></div><script type="module" src="/assets/app.js"></script></body></html>',
     );
     writeFileSync(join(webDir, "assets", "app.js"), "console.log('vault');\n");
     writeFileSync(join(webDir, "assets", "app.css"), "body { color: black; }\n");
@@ -55,7 +55,7 @@ describe("the web client at /", () => {
       expect(csp).toContain("'wasm-unsafe-eval'");
       expect(csp).toContain("frame-ancestors 'none'");
       const html = await response.text();
-      expect(html).toContain("<title>ACRYL Vault</title>");
+      expect(html).toContain("<title>acrylmicrovmts</title>");
       expect(html).not.toContain("acrylmicrovmts register");
       expect(html).not.toContain("Prototype");
     }
@@ -85,11 +85,11 @@ describe("the web client at /", () => {
 });
 
 describe("the fallback when the web bundle is absent", () => {
-  it("still calls itself ACRYL Vault and has no operator commands", async () => {
+  it("still calls itself acrylmicrovmts and has no operator commands", async () => {
     const running = await start({ allowRegistration: false, webDir: "/nonexistent-web-dir" });
     try {
       const html = await (await fetch(`${running.base}/`)).text();
-      expect(html).toContain("ACRYL Vault");
+      expect(html).toContain("acrylmicrovmts");
       expect(html).not.toContain("acrylmicrovmts register");
       expect(html).not.toContain("Prototype");
     } finally {

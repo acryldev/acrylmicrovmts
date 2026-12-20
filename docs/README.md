@@ -1,6 +1,6 @@
-# ACRYL Vault
+# acrylmicrovmts
 
-ACRYL Vault is a small secrets vault you run yourself, with a web client, a Bitwarden-compatible server, and a local broker that lets agents use credentials without ever holding them.
+acrylmicrovmts is a small secrets vault you run yourself, with a web client, a Bitwarden-compatible server, and a local broker that lets agents use credentials without ever holding them.
 
 You can add items in our web client or in any standard Bitwarden app (browser extension, desktop app, phone app, CLI). The vault server stores only encrypted data. Your master password never leaves your browser or Bitwarden app.
 
@@ -8,11 +8,11 @@ You can add items in our web client or in any standard Bitwarden app (browser ex
 
 ## Set up with an AI agent
 
-Copy this prompt into Claude Code, DeepSeek or another agent. It installs ACRYL Vault for you, opens the browser so you choose your master password, and connects itself.
+Copy this prompt into Claude Code, DeepSeek or another agent. It installs acrylmicrovmts for you, opens the browser so you choose your master password, and connects itself after you turn on "Let AI agents use selected keys" in Settings. AI agent access is off by default: with it off, no broker port is open.
 
 <!-- agent-setup-prompt:start -->
 ```text
-Set up ACRYL Vault for me. Read https://acryl.dev/acrylmicrovmts/install.md and follow it for this computer: download the ACRYL Vault installer for my operating system and CPU, install and start it, and open the browser at the "Create your vault" page so I can choose my master password. After I have created the vault, connect yourself as an agent named "desktop-agent" with the scope the guide lists for a fresh vault, verify the MCP connection, and tell me the one-line MCP command. Do not ask me to run terminal commands, install Node, or paste any key; never print or store my master password.
+Set up acrylmicrovmts for me. Read https://acryl.dev/acrylmicrovmts/install.md and follow it for this computer: download the acrylmicrovmts installer for my operating system and CPU, install and start it, and open the browser at the "Create your vault" page so I can choose my master password. After I have created the vault, ask me to turn on "Let AI agents use selected keys" in Settings (it is off by default), then connect yourself as an agent named "desktop-agent" with the scope the guide lists for a fresh vault, verify the MCP connection, and tell me the one-line MCP command. Do not ask me to run terminal commands, install Node, or paste any key; never print or store my master password.
 ```
 <!-- agent-setup-prompt:end -->
 
@@ -56,7 +56,7 @@ The command:
 - prints the URL and a one-time setup code:
 
 ```text
-ACRYL Vault is ready.
+acrylmicrovmts is ready.
 Open: https://127.0.0.1:18443
 Setup code: XXXX-XXXX-XXXX-XXXX-XXXX
 Enter the one-time setup code on the page to create your vault. It works once and expires in 30 minutes.
@@ -328,7 +328,7 @@ For a custom home, pass the same `--home` (and `--instance` if you used one):
 npx acrylmicrovmts uninstall --home "$HOME/acryl-vault-restore" --instance acryl-vault-restore
 ```
 
-This stops and removes the two user services and deletes the home directory, including the vault and broker state and certificates. The command prints `ACRYL Vault uninstalled.`
+This stops and removes the two user services and deletes the home directory, including the vault and broker state and certificates. The command prints `acrylmicrovmts uninstalled.`
 
 To remove the services but keep your data for later:
 
@@ -336,7 +336,7 @@ To remove the services but keep your data for later:
 npx acrylmicrovmts uninstall --keep-data
 ```
 
-It prints `ACRYL Vault services removed; data kept.` Run `npx acrylmicrovmts up` on the same home to start the services again with your existing data.
+It prints `acrylmicrovmts services removed; data kept.` Run `npx acrylmicrovmts up` on the same home to start the services again with your existing data.
 
 Before uninstalling, download an encrypted backup from **Settings** if you may want the vault back.
 
@@ -402,7 +402,7 @@ Bitwarden clients accept only `https://` URLs. Use the full URL from **Settings*
 
 ## Security model in plain words
 
-ACRYL Vault is a prototype. It has no external security audit yet. Do not put your only copy of an important secret in it; keep a backup and test a restore before you rely on it.
+acrylmicrovmts is a prototype. It has no external security audit yet. Do not put your only copy of an important secret in it; keep a backup and test a restore before you rely on it.
 
 What the vault server sees, and does not see:
 

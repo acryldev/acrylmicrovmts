@@ -35,6 +35,8 @@ export type BrokerServiceOptions = {
   readonly vaultFile: string;
   readonly host?: string;
   readonly port?: number;
+  /** Desktop microVM only: let the broker listen on 0.0.0.0 inside the guest, whose host publishes loopback ports only. */
+  readonly allowNonLoopback?: boolean;
   readonly fetch?: FetchLike;
   readonly now?: () => Date;
 };
@@ -115,7 +117,8 @@ const plainMessage = (code: string, message: string): string =>
 
 export async function startBrokerService(options: BrokerServiceOptions): Promise<RunningBrokerService> {
   const host = options.host ?? "127.0.0.1";
-  if (host !== "127.0.0.1") throw new Error("the broker binds 127.0.0.1 only");
+  const vmWildcard = options.allowNonLoopback === true && host === "0.0.0.0";
+  if (host !== "127.0.0.1" && !vmWildcard) throw new Error("the broker binds 127.0.0.1 only");
   const keys = loadBrokerKeys(options.stateDir);
   const policy = loadBrokerPolicy(options.stateDir);
   const events = loadBrokerAudit(options.stateDir, keys);

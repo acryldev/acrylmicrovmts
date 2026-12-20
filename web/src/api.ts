@@ -56,7 +56,7 @@ export const api = {
         scope: "api offline_access",
         client_id: "web",
         deviceType: 9,
-        deviceName: "ACRYL Vault web",
+        deviceName: "acrylmicrovmts web",
         deviceIdentifier: `web-${crypto.randomUUID()}`,
       },
     }),

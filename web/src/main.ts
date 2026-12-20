@@ -31,11 +31,19 @@ const appElement = document.getElementById("app")!;
 const desktopParams = new URLSearchParams(window.location.search);
 const desktopParam = desktopParams.get("desktopIsolation");
 const desktopReason = desktopParams.get("desktopReason")?.trim();
+const desktopAgentAccess = desktopParams.get("desktopAgentAccess");
+const BRAND = "acrylmicrovmts";
 
 const state: App = {
   session: null,
   ...(desktopParam === "microvm" || desktopParam === "process"
-    ? { desktop: { mode: desktopParam, ...(desktopReason ? { reason: desktopReason } : {}) } }
+    ? {
+        desktop: {
+          mode: desktopParam,
+          ...(desktopReason ? { reason: desktopReason } : {}),
+          ...(desktopAgentAccess === "1" || desktopAgentAccess === "0" ? { agentAccess: desktopAgentAccess === "1" } : {}),
+        },
+      }
     : {}),
   setup: null,
   route: routeFromPath(window.location.pathname),
@@ -111,7 +119,7 @@ function renderAppShell(): void {
   const session = state.session!;
   appElement.innerHTML = `<div class="app-shell">
     <aside class="sidebar">
-      <div class="sidebar-brand">${logo(34)}<div><div class="brand-name">ACRYL Vault</div><div class="brand-sub">${escEmail(session.email)}</div></div></div>
+      <div class="sidebar-brand">${logo(34)}<div><div class="brand-name">${BRAND}</div><div class="brand-sub">${escEmail(session.email)}</div></div></div>
       <nav class="nav" aria-label="Main">${navButtons(false)}</nav>
       <div class="sidebar-foot">
         <div class="sidebar-foot-row">
@@ -122,7 +130,7 @@ function renderAppShell(): void {
       </div>
     </aside>
     <header class="mobile-top">
-      <div class="sidebar-brand">${logo(30)}<div class="brand-name">ACRYL Vault</div></div>
+      <div class="sidebar-brand">${logo(30)}<div class="brand-name">${BRAND}</div></div>
       <div class="mobile-top-actions">
         <button type="button" class="icon-btn theme-toggle" data-action="toggle-theme" aria-label="Switch light or dark theme"><span class="theme-icon theme-icon-light">${icon("moon")}</span><span class="theme-icon theme-icon-dark">${icon("sun")}</span></button>
         <button type="button" class="icon-btn" data-action="signout" aria-label="Lock vault" title="Lock vault">${icon("logout")}</button>
@@ -132,7 +140,7 @@ function renderAppShell(): void {
     <nav class="mobile-nav" aria-label="Main">${navButtons(true)}</nav>
   </div>`;
   const view = document.getElementById("view")!;
-  document.title = `ACRYL Vault · ${state.route.charAt(0).toUpperCase()}${state.route.slice(1)}`;
+  document.title = `${BRAND} · ${state.route.charAt(0).toUpperCase()}${state.route.slice(1)}`;
   if (state.route === "agents") renderAgents(view, state);
   else if (state.route === "activity") renderActivity(view, state);
   else if (state.route === "settings") renderSettings(view, state);
@@ -144,7 +152,7 @@ const escEmail = (value: string): string =>
 
 function render(): void {
   if (!state.session) {
-    document.title = "ACRYL Vault";
+    document.title = BRAND;
     renderAuth(appElement, state);
     return;
   }
@@ -152,7 +160,7 @@ function render(): void {
 }
 
 function bootLoading(): void {
-  appElement.innerHTML = `<div class="boot-screen">${logo(44)}<div class="boot-name">ACRYL Vault</div><div class="boot-spinner"><span class="spinner"></span> Opening your vault…</div></div>`;
+  appElement.innerHTML = `<div class="boot-screen">${logo(44)}<div class="boot-name">${BRAND}</div><div class="boot-spinner"><span class="spinner"></span> Opening your vault…</div></div>`;
 }
 
 async function boot(): Promise<void> {
@@ -161,7 +169,7 @@ async function boot(): Promise<void> {
   try {
     state.setup = (await api.setup()) as unknown as SetupInfo;
   } catch {
-    appElement.innerHTML = `<div class="boot-screen">${logo(44)}<h1>ACRYL Vault</h1><p class="muted">Could not reach the vault server.</p><button type="button" class="btn btn-primary" id="retry-boot">Try again</button></div>`;
+    appElement.innerHTML = `<div class="boot-screen">${logo(44)}<h1>${BRAND}</h1><p class="muted">Could not reach the vault server.</p><button type="button" class="btn btn-primary" id="retry-boot">Try again</button></div>`;
     document.getElementById("retry-boot")?.addEventListener("click", () => void boot());
     return;
   }

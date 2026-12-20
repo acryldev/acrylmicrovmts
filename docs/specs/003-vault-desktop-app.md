@@ -1,4 +1,4 @@
-# Spec 003: ACRYL Vault desktop app (macOS, Windows, Linux)
+# Spec 003: acrylmicrovmts desktop app (macOS, Windows, Linux)
 
 Date: 2026-12-20. Owner request: a person without a server downloads one installer, opens the app,
 chooses a master password, and has a working ACRYL Vault and broker on their own computer. The app
@@ -8,6 +8,14 @@ where the host allows it) comes inside the one installer; no Node, npm, terminal
 certificates or flags for the user; an AI agent can install and connect itself from one prompt
 and a machine-readable install guide; the same prompt with a Copy button appears in the README,
 docs, the site and the web client's Agents page.
+
+## Amendment 2026-12-21 (owner decision): one name, new home, AI off by default
+
+- **Home and releases.** The desktop app source lives at `apps/desktop` in `acryldev/acrylmicrovmts`, built with `acrylblends pack` (frame `@acryldev/blends` 1.7.63) and released by `.github/workflows/desktop-release.yml` in that repository. GitHub Releases and installers come from `acryldev/acrylmicrovmts`; the next tag is `v0.1.2`. `acrylblends/11-acryl-vault` is archived read-only with a pointer to the new home after `v0.1.2` is green and the site downloads from it; its releases are kept unless the owner says otherwise.
+- **One name: acrylmicrovmts.** App title, bundle name, installer filenames (`acrylmicrovmts-mac-arm64.dmg`, `acrylmicrovmts-mac-x64.dmg`, `acrylmicrovmts-win-x64.exe`, `acrylmicrovmts-linux-x64.deb`, `acrylmicrovmts-linux-x64.tar.gz`), tray, window, web client header, docs, README and agent prompt say `acrylmicrovmts`. "Vault" stays only as a plain description (for example "Create your vault", "your vault"). App-data folders are named `acrylmicrovmts` (`~/Library/Application Support/acrylmicrovmts`, `%APPDATA%\acrylmicrovmts`, `${XDG_CONFIG_HOME:-$HOME/.config}/acrylmicrovmts`).
+- **AI agent access is off by default.** A fresh install opens no broker port: only the vault is started (in the microVM when supported, otherwise as a local process on 127.0.0.1), and `/local/agent` and the admin connect route refuse with a plain next step. Settings has one switch, **Let AI agents use selected keys**. Turning it on restarts the local services with the broker on 127.0.0.1 and the built-in `vault-status` scope; turning it off closes the broker port again. The agents page and the install guide say the switch must be on before pairing; the agent prompt asks the user to turn it on after creating the vault. With the switch off, the app is a plain password and key vault.
+- **Download block and prompt.** The engine README and the app README carry the new download table and the canonical prompt; `docs/agent-setup-prompt.md`, `docs/install.md` and `docs/llms.txt` on `acrylmicrovmts` main are the single source the site reads/syncs. The site Download block reads `acryldev/acrylmicrovmts` latest release.
+- **Spec 004 (planned, not started):** `docs/specs/004-agent-secrets-server-plan.md` records the future Blend "agent secrets server" idea.
 
 ## Where the app lives, and which rule decided it
 

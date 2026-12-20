@@ -33,6 +33,7 @@ export interface ServeOptions
       | "localFirstRun"
       | "pairingTokenFile"
       | "isolation"
+      | "agentAccess"
       | "mcpCommand"
     >
   > {
@@ -58,6 +59,7 @@ export async function serveVault(options: ServeOptions): Promise<Server> {
     ...(options.localFirstRun === undefined ? {} : { localFirstRun: options.localFirstRun }),
     ...(options.pairingTokenFile === undefined ? {} : { pairingTokenFile: options.pairingTokenFile }),
     ...(options.isolation === undefined ? {} : { isolation: options.isolation }),
+    ...(options.agentAccess === undefined ? {} : { agentAccess: options.agentAccess }),
     ...(options.mcpCommand === undefined ? {} : { mcpCommand: options.mcpCommand }),
   });
   await new Promise<void>((resolve, reject) => {

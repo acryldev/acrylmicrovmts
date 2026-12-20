@@ -20,7 +20,7 @@ function errorText(error: unknown): string {
 
 function artPanel(): string {
   return `<div class="auth-art">
-    <div class="auth-brand">${logo(34)}<span>ACRYL Vault</span></div>
+    <div class="auth-brand">${logo(34)}<span>acrylmicrovmts</span></div>
     <div class="auth-art-copy">
       <p class="eyebrow">Your secrets, your device</p>
       <h2>One calm place for the keys your agents use.</h2>
@@ -65,7 +65,7 @@ export function renderAuth(container: HTMLElement, app: App): void {
       <div class="auth-panel">
         <div class="auth-panel-top">${themeButton()}</div>
         <div class="auth-card">
-          <div class="auth-card-brand">${logo(30)}<span>ACRYL Vault</span></div>
+          <div class="auth-card-brand">${logo(30)}<span>acrylmicrovmts</span></div>
           <p class="eyebrow">One-time setup</p>
           <h1>Setup code expired</h1>
           <p class="auth-intro">This one-time setup code has expired or was already used. Run the install command again to generate a fresh 30-minute code.</p>
@@ -89,7 +89,7 @@ export function renderAuth(container: HTMLElement, app: App): void {
 
   const heading =
     mode === "create" ? "Create your vault" : mode === "claim" ? "Set your master password" : "Welcome back";
-  const eyebrow = mode === "create" ? "First run" : mode === "claim" ? "One-time setup" : "ACRYL Vault";
+  const eyebrow = mode === "create" ? "First run" : mode === "claim" ? "One-time setup" : "acrylmicrovmts";
   const intro =
     mode === "create"
       ? "Enter the setup code printed by the installer and choose a master password. It never leaves this browser."
@@ -136,7 +136,7 @@ export function renderAuth(container: HTMLElement, app: App): void {
     <div class="auth-panel">
       <div class="auth-panel-top">${themeButton()}</div>
       <div class="auth-card">
-        <div class="auth-card-brand">${logo(30)}<span>ACRYL Vault</span></div>
+        <div class="auth-card-brand">${logo(30)}<span>acrylmicrovmts</span></div>
         <p class="eyebrow">${esc(eyebrow)}</p>
         <h1>${esc(heading)}</h1>
         <p class="auth-intro">${intro}</p>

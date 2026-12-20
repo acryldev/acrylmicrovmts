@@ -5,6 +5,7 @@ export type Route = "items" | "agents" | "activity" | "settings";
 export interface DesktopIsolation {
   readonly mode: "microvm" | "process";
   readonly reason?: string;
+  readonly agentAccess?: boolean;
 }
 
 export interface App {

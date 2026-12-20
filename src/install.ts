@@ -401,7 +401,7 @@ const quoteExec = (value: string): string => (/\s/.test(value) ? `"${value.repla
 export function systemdVaultUnit(params: { node: string; home: string; vaultPort: number; brokerUrl: string; certFile: string; keyFile: string }): string {
   const cli = join(appDir(params.home), "dist", "cli.js");
   return `[Unit]
-Description=ACRYL Vault server (loopback only)
+Description=acrylmicrovmts server (loopback only)
 After=network.target
 
 [Service]
@@ -422,7 +422,7 @@ WantedBy=default.target
 export function systemdBrokerUnit(params: { node: string; home: string; brokerPort: number; instance?: string }): string {
   const cli = join(appDir(params.home), "dist", "cli.js");
   return `[Unit]
-Description=ACRYL Vault credential broker (loopback only)
+Description=acrylmicrovmts credential broker (loopback only)
 After=network.target ${vaultUnitName(params.instance ?? "")}
 Wants=${vaultUnitName(params.instance ?? "")}
 
