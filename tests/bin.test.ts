@@ -11,9 +11,10 @@ describe("the packed npm bin", () => {
 
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "acrylmicrovmts-bin-"));
-    const packed = JSON.parse(execFileSync("npm", ["pack", "--json", "--pack-destination", root], { encoding: "utf8" })) as Array<{ filename: string }>;
+    const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+    const packed = JSON.parse(execFileSync(npm, ["pack", "--json", "--pack-destination", root], { encoding: "utf8", shell: process.platform === "win32" })) as Array<{ filename: string }>;
     const tarball = join(root, packed[0]!.filename);
-    const install = spawnSync("npm", ["install", "--prefix", root, "--no-audit", "--no-fund", "--ignore-scripts", "--omit=optional", tarball], { encoding: "utf8" });
+    const install = spawnSync(npm, ["install", "--prefix", root, "--no-audit", "--no-fund", "--ignore-scripts", "--omit=optional", tarball], { encoding: "utf8", shell: process.platform === "win32" });
     expect(install.status, install.stderr).toBe(0);
     bin = join(root, "node_modules", ".bin", process.platform === "win32" ? "acrylmicrovmts.cmd" : "acrylmicrovmts");
     version = (JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as { version: string }).version;
