@@ -4,7 +4,8 @@
  * interactive shell, or check whether this computer can run microVMs.
  */
 
-import { accessSync, constants as fsConstants, readFileSync } from "node:fs";
+import { accessSync, constants as fsConstants, readFileSync, realpathSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 import type { SecureEnvironment } from "./microvms.js";
 
@@ -161,7 +162,7 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = defa
   if (command === "doctor") {
     const report = doctorReport();
     for (const line of report.lines) io.out(line);
-    return report.ok ? 0 : 1;
+    return 0;
   }
   if (command === "run" || command === "shell") {
     const target = parseTarget(rest, command);
@@ -204,8 +205,18 @@ export async function main(argv: string[] = process.argv.slice(2), io: Io = defa
   return 2;
 }
 
-const invokedDirectly = process.argv[1] !== undefined && /(?:^|[\\/])cli\.js$/.test(process.argv[1]);
-if (invokedDirectly) {
+// Direct `node dist/cli.js` runs work; npm/npx runs the dedicated bin/acrylmicrovmts.js.
+const isEntry =
+  process.argv[1] !== undefined &&
+  (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href ||
+    (() => {
+      try {
+        return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+      } catch {
+        return false;
+      }
+    })());
+if (isEntry) {
   main().then(
     (code) => {
       if (code !== 0) process.exitCode = code;

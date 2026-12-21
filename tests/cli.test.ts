@@ -116,10 +116,11 @@ describe("the acrylmicrovmts CLI", () => {
     expect(win.lines.join(" ")).toContain("WSL2");
   });
 
-  it("doctor command prints the report and uses the exit code", async () => {
+  it("doctor command prints the report and exits 0", async () => {
     const result = collect();
     const code = await main(["doctor"], result.io);
     expect(result.out.length).toBeGreaterThan(0);
-    expect([0, 1]).toContain(code);
+    expect(result.out[0]).toMatch(/^(OK|No):/);
+    expect(code).toBe(0);
   });
 });

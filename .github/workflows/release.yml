@@ -1,0 +1,35 @@
+name: Release npm
+
+# Publishes acrylmicrovmts to npm from a tag v<version> using npm trusted
+# publishing (OIDC); no npm token is stored in the repository.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Check npm supports trusted publishing
+        run: |
+          npm --version
+          node -e "const {execFileSync}=require('node:child_process'); const v=execFileSync('npm',['--version'],{encoding:'utf8'}).trim().split('.').map(Number); if (v[0] < 11 || (v[0] === 11 && v[1] < 5)) { console.error('npm 11.5 or newer is needed for trusted publishing'); process.exit(1); }"
+      - name: Check version matches tag
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "package.json version $VERSION does not match tag $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm publish --provenance --access public
