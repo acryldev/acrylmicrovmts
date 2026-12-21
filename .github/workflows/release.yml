@@ -19,10 +19,11 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - name: Check npm supports trusted publishing
+      - name: Install npm for trusted publishing
         run: |
+          npm install -g npm@latest
           npm --version
-          node -e "const {execFileSync}=require('node:child_process'); const v=execFileSync('npm',['--version'],{encoding:'utf8'}).trim().split('.').map(Number); if (v[0] < 11 || (v[0] === 11 && v[1] < 5)) { console.error('npm 11.5 or newer is needed for trusted publishing'); process.exit(1); }"
+          node -e "const {execFileSync}=require('node:child_process'); const v=execFileSync('npm',['--version'],{encoding:'utf8'}).trim().split('.').map(Number); if (v[0] < 11 || (v[0] === 11 && v[1] < 5) || (v[0] === 11 && v[1] === 5 && v[2] < 1)) { console.error('npm 11.5.1 or newer is needed for trusted publishing'); process.exit(1); }"
       - name: Check version matches tag
         run: |
           VERSION=$(node -p "require('./package.json').version")

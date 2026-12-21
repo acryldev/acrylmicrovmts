@@ -6,7 +6,7 @@
   "author": "WebBoxes s.r.o.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/acryldev/acrylmicrovmts.git"
+    "url": "https://github.com/acryldev/acrylmicrovmts"
   },
   "homepage": "https://acryl.dev/acrylmicrovmts",
   "bugs": {
