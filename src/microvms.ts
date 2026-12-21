@@ -77,7 +77,13 @@ interface ExecutionStream {
   next(): Promise<string | null>;
 }
 
+interface ExecutionStdin {
+  write(data: Buffer): Promise<void>;
+  close(): Promise<void>;
+}
+
 interface Execution {
+  stdin(): Promise<ExecutionStdin>;
   stdout(): Promise<ExecutionStream>;
   stderr(): Promise<ExecutionStream>;
   wait(): Promise<{ exitCode: number }>;
@@ -166,6 +172,43 @@ export class SecureEnvironment {
     const [stdoutStream, stderrStream] = await Promise.all([execution.stdout(), execution.stderr()]);
     const [stdout, stderr, result] = await Promise.all([readStream(stdoutStream), readStream(stderrStream), execution.wait()]);
     return { exitCode: result.exitCode, stdout, stderr };
+  }
+
+  /** Run an interactive terminal command (default /bin/sh) attached to this process's stdin/stdout. */
+  async interactive(command = "/bin/sh", args: string[] = []): Promise<number> {
+    const execution = await this.box.exec(command, args, null, true, null, null, null);
+    const [stdin, stdoutStream, stderrStream] = await Promise.all([
+      execution.stdin(),
+      execution.stdout(),
+      execution.stderr(),
+    ]);
+    const pump = async (stream: ExecutionStream, write: (text: string) => void): Promise<void> => {
+      for (;;) {
+        const chunk = await stream.next();
+        if (chunk === null) return;
+        write(chunk);
+      }
+    };
+    const isTty = Boolean((process.stdin as { isTTY?: boolean }).isTTY);
+    const onData = (chunk: Buffer): void => {
+      void stdin.write(chunk).catch(() => undefined);
+    };
+    process.stdin.on("data", onData);
+    process.stdin.resume();
+    if (isTty) (process.stdin as { setRawMode?: (on: boolean) => void }).setRawMode?.(true);
+    try {
+      const [result] = await Promise.all([
+        execution.wait(),
+        pump(stdoutStream, (text) => process.stdout.write(text)),
+        pump(stderrStream, (text) => process.stderr.write(text)),
+      ]);
+      return result.exitCode;
+    } finally {
+      process.stdin.off("data", onData);
+      if (isTty) (process.stdin as { setRawMode?: (on: boolean) => void }).setRawMode?.(false);
+      process.stdin.pause();
+      await stdin.close().catch(() => undefined);
+    }
   }
 
   /** Take a named snapshot of the environment's disk. */

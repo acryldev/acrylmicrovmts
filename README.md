@@ -6,6 +6,16 @@ The vault, broker, web client, MCP server and desktop app that used to live here
 
 ## Quick start
 
+From the command line, nothing to install first:
+
+```sh
+npx acrylmicrovmts run alpine -- uname -r   # start a microVM, run a command, destroy it
+npx acrylmicrovmts shell alpine             # an interactive shell inside a microVM
+npx acrylmicrovmts doctor                   # can this computer run microVMs? plain words and next step
+```
+
+From TypeScript, install the package:
+
 ```sh
 npm install acrylmicrovmts
 ```
