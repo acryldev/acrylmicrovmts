@@ -64,6 +64,6 @@
   ],
   "sideEffects": false,
   "bin": {
-    "acrylmicrovmts": "./bin/acrylmicrovmts.js"
+    "acrylmicrovmts": "bin/acrylmicrovmts.js"
   }
 }

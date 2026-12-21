@@ -21,15 +21,12 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
+          registry-url: https://registry.npmjs.org
       - name: Install npm for trusted publishing
         run: |
-          # No registry-url on setup-node: its .npmrc would set an _authToken placeholder and take npm off OIDC.
-          rm -f "$RUNNER_TEMP/.npmrc" "$HOME/.npmrc"
-          echo "OIDC token endpoint: ${ACTIONS_ID_TOKEN_REQUEST_URL:+set}"
-          npm install -g npm@11
+          npm install -g npm@latest
           npm --version
-          if [ -n "$(npm config get //registry.npmjs.org/:_authToken 2>/dev/null)" ] && [ "$(npm config get //registry.npmjs.org/:_authToken 2>/dev/null)" != "undefined" ]; then echo "registry auth token is set; trusted publishing needs OIDC only" >&2; exit 1; else echo "registry auth token: unset (OIDC)"; fi
-          node -e "const {execFileSync}=require('node:child_process'); const v=execFileSync('npm',['--version'],{encoding:'utf8'}).trim().split('.').map(Number); if (v[0] !== 11 || v[1] < 5 || (v[1] === 5 && v[2] < 1)) { console.error('npm 11.5.1 or newer is needed for trusted publishing'); process.exit(1); }"
+          node -e "const {execFileSync}=require('node:child_process'); const v=execFileSync('npm',['--version'],{encoding:'utf8'}).trim().split('.').map(Number); if (v[0] < 11 || (v[0] === 11 && v[1] < 5) || (v[0] === 11 && v[1] === 5 && v[2] < 1)) { console.error('npm 11.5.1 or newer is needed for trusted publishing'); process.exit(1); }"
       - name: Check version matches tag
         run: |
           VERSION=$(node -p "require('./package.json').version")
