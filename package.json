@@ -1,6 +1,6 @@
 {
   "name": "acrylmicrovmts",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Secure microVMs in TypeScript, plus the end-to-end crypto core they use: OPAQUE login, derivation traces, signed logs, encrypted relay, capability links and audit.",
   "license": "MIT",
   "author": "WebBoxes s.r.o.",
